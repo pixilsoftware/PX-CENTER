@@ -119,6 +119,11 @@ class SensorCollector:
         if name == "amdgpu": return "AMD graphics", ""
         if name.startswith("BAT"): return "Battery", name
         if name == "acpitz": return "ACPI thermal zone", "Firmware-reported zone; position not documented"
+        # Drivers whose own names say nothing to a person: what they measure instead.
+        if name == "dell_smm": return "Dell fan and sensors", "dell_smm"
+        if name in ("thinkpad", "thinkpad_hwmon"): return "ThinkPad fan and sensors", name
+        if name in ("asus", "asus_wmi_sensors", "asus-ec-sensors"): return "ASUS fan and sensors", name
+        if name.startswith("ucsi_source_psy"): return "USB-C power", "The power coming in through a USB-C port"
         return sensor_name(name), "" if sensor_name(name) != name else name
 
     # ---- processor power and clocks -----------------------------------------------------
@@ -240,7 +245,7 @@ def organize(devices: list[Device]) -> Overview:
                 if name: temperatures.append((name, reading))
             elif reading.kind == "fan" and reading.value is not None:
                 # A driver's own name ("dell_smm", "thinkpad") tells a person nothing: the fan's label is enough then.
-                raw = " " not in device.name and (device.name.islower() or "_" in device.name)
+                raw = (" " not in device.name and (device.name.islower() or "_" in device.name)) or device.name.endswith("fan and sensors")
                 name = reading.label if raw else f"{device.name} {reading.label}"; fans.append((name, reading))
             elif reading.kind == "power" and kind in GPU_DEVICES and reading.value is not None:
                 name = f"{device.name} ({reading.label})"; other_power.append((device.name, reading))

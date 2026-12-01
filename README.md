@@ -49,11 +49,11 @@ sudo dnf install rpm-build make desktop-file-utils
 ```
 
 ```bash
-mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=my-fedora-center-0.3.1/ -o ~/rpmbuild/SOURCES/my-fedora-center-0.3.1.tar.gz HEAD
+mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=my-fedora-center-0.3.2/ -o ~/rpmbuild/SOURCES/my-fedora-center-0.3.2.tar.gz HEAD
 ```
 
 ```bash
-rpmbuild -ba packaging/my-fedora-center.spec && sudo dnf install ~/rpmbuild/RPMS/noarch/my-fedora-center-0.3.1-*.noarch.rpm
+rpmbuild -ba packaging/my-fedora-center.spec && sudo dnf install ~/rpmbuild/RPMS/noarch/my-fedora-center-0.3.2-*.noarch.rpm
 ```
 
 `git archive` packs the last commit, so commit your changes first. `make install DESTDIR=/some/dir`

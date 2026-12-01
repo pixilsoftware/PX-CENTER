@@ -113,5 +113,16 @@ class SecondComputerReportTests(unittest.TestCase):
             self.assertIn(("Fan 1", 0.0), fans); self.assertTrue(any(name.startswith("Fancy Fan Board") for name, _value in fans))
 
 
+
+class SensorNamesTests(unittest.TestCase):
+    def test_drivers_with_technical_names_get_plain_titles(self):
+        from pathlib import Path
+        from my_fedora_center.sensors import SensorCollector
+        describe = SensorCollector._describe_device
+        self.assertEqual(describe(Path("/nonexistent"), "dell_smm")[0], "Dell fan and sensors")
+        self.assertEqual(describe(Path("/nonexistent"), "ucsi_source_psy_USBC000:001")[0], "USB-C power")
+        self.assertEqual(describe(Path("/nonexistent"), "acpitz")[0], "ACPI thermal zone")
+
+
 if __name__ == "__main__":
     unittest.main()

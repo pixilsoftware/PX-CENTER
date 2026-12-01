@@ -68,6 +68,16 @@ class SensorsView(Gtk.ScrolledWindow):
         self.collector = collector or SensorCollector(); self.extremes = MinMax(); self._busy = False
         self._monitor = RepeatingTimer(GLib.timeout_add_seconds, GLib.source_remove)
         self.history = {key: deque(maxlen=HISTORY) for key in ("warmest", "power", "clock", "graphics")}
+        self._built_in_chip: str | None = None   # the name of graphics built into the processor, read once in the background
+        def read_chip() -> None:
+            try:
+                from my_fedora_center.hardware import HardwareCollector
+                gpus = HardwareCollector().gpus()
+                chip = next((gpu for gpu in gpus if gpu.vendor == "Intel"), gpus[0] if len(gpus) == 1 else None)
+                if chip is not None: self._built_in_chip = (chip.model or f"{chip.vendor} graphics").replace(" Graphics", "")
+            except Exception:
+                pass   # the tile then says "Built-in", which is still true
+        threading.Thread(target=read_chip, daemon=True).start()
         self._temperature_keys: tuple = (); self._meters: dict[str, tuple[RangeMeter, Gtk.Label, Gtk.Label]] = {}
         self._all_layout: tuple = (); self._cells: dict[str, tuple[Gtk.Label, Gtk.Label, Gtk.Label]] = {}
         container = make_page_container(); self.set_child(container)
@@ -232,7 +242,8 @@ class SensorsView(Gtk.ScrolledWindow):
         elif overview.gpu_asleep:
             self.tiles["graphics"].show("Asleep", f"{overview.gpu_asleep}: not read, so it stays asleep"); self._record("graphics", None, now)
         else:
-            self.tiles["graphics"].show("No separate GPU", "Graphics are part of the processor"); self._record("graphics", None, now)
+            # Graphics built into the processor have no sensor of their own: the chip is named, and where its heat is read.
+            self.tiles["graphics"].show(self._built_in_chip or "Built-in", "Built into the processor; its heat is the CPU package's"); self._record("graphics", None, now)
 
     def _show_temperatures(self, overview: Overview) -> None:
         scale = temperature_scale(overview.temperatures)

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Install or remove this project's per-user GNOME launcher.
+set -euo pipefail
+
+project_dir="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
+applications_dir="${XDG_DATA_HOME:-"$HOME/.local/share"}/applications"
+app_id="io.github.myfedoracenter.Dashboard"
+launcher="$applications_dir/$app_id.desktop"
+icon_source="$project_dir/data/icons/$app_id.svg"
+icon_dir="${XDG_DATA_HOME:-"$HOME/.local/share"}/icons/hicolor/scalable/apps"
+icon="$icon_dir/$app_id.svg"
+
+case "${1:-install}" in
+    install)
+        mkdir -p -- "$applications_dir" "$icon_dir"
+        cp -- "$icon_source" "$icon"
+        cat > "$launcher" <<EOF
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=My Fedora Center
+Comment=See what needs attention on your computer, with live performance, storage, network and app controls
+Exec="$project_dir/bin/my-fedora-center"
+Icon=$app_id
+Terminal=false
+Categories=GTK;GNOME;System;Monitor;
+Keywords=Fedora;system;performance;storage;network;services;updates;dashboard;
+StartupNotify=true
+Actions=mini;
+
+[Desktop Action mini]
+Name=Mini View
+Exec="$project_dir/bin/my-fedora-center" --mini
+EOF
+        printf 'Installed launcher: %s\n' "$launcher"
+        printf 'Installed icon: %s\n' "$icon"
+        ;;
+    uninstall)
+        if [ -e "$launcher" ]; then
+            rm -- "$launcher"
+            printf 'Removed launcher: %s\n' "$launcher"
+        else
+            printf 'No launcher was installed at: %s\n' "$launcher"
+        fi
+        if [ -e "$icon" ]; then
+            rm -- "$icon"
+            printf 'Removed icon: %s\n' "$icon"
+        fi
+        ;;
+    *)
+        printf 'Usage: %s [install|uninstall]\n' "$0" >&2
+        exit 2
+        ;;
+esac

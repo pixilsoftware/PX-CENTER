@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.myfedoracenter.Dashboard</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>My Fedora Center</name>
+  <summary>See what needs attention on your Fedora computer</summary>
+  <description>
+    <p>A local system center for Fedora: a dashboard of what may need attention, live performance per device, apps grouped over their processes with optional controls, sensors and drive health, storage review and cleanup, updates and firmware, software sources and codecs, services, startup timing, network usage and journal events.</p>
+    <p>Reading needs no administrator rights and stays on this computer. Changes such as installing updates or firmware, removing software, cleaning up, turning on repositories or upgrading Fedora run only when you ask, after a confirmation that lists what will change; system changes ask for your password. Online checks contact servers only when you start them. Background recording and Wi-Fi tracking are off until you turn them on.</p>
+  </description>
+  <developer id="io.github.myfedoracenter">
+    <name>My Fedora Center</name>
+  </developer>
+  <!-- Add <url type="homepage">…</url> once the project is published; no address exists yet. -->
+  <launchable type="desktop-id">io.github.myfedoracenter.Dashboard.desktop</launchable>
+  <provides>
+    <binary>my-fedora-center</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.3.0" date="2026-11-29">
+      <description>
+        <p>Charts whose colours mean one thing (green fine, orange worth a look, red act now), rings for percentages, a warning when another program is changing packages, and a top bar and desktop widgets that fit small and scaled screens.</p>
+      </description>
+    </release>
+    <release version="0.2.0" date="2026-11-25">
+      <description>
+        <p>One look for every page with cards that fill the window at any size, a problem report to send to whoever is helping, processor power on computers where Fedora keeps it for administrators, and many corrections found by running the app on a second system.</p>
+      </description>
+    </release>
+    <release version="0.1.0" date="2026-11-15">
+      <description>
+        <p>First release: dashboard, performance and app controls, sensors and drive health, storage, updates and firmware, maintenance, services, startup, network usage and journal events.</p>
+      </description>
+    </release>
+  </releases>
+</component>

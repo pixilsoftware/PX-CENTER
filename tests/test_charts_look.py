@@ -1,0 +1,88 @@
+import unittest
+
+from my_fedora_center import charts
+
+
+class ToneTests(unittest.TestCase):
+    def test_something_that_fills_up_turns_orange_then_red_as_it_nears_full(self):
+        self.assertEqual([charts.tone_for(value) for value in (0, 42, 74.9, 75, 89.9, 90, 100)], ["good", "good", "good", "warn", "warn", "bad", "bad"])
+        self.assertIsNone(charts.tone_for(None))
+
+    def test_something_that_runs_out_is_read_the_other_way_round(self):
+        # a battery: full is good news, nearly empty is the warning
+        self.assertEqual([charts.tone_for(value, warn=30, bad=15, low_is_bad=True) for value in (100, 31, 30, 16, 15, 0)], ["good", "good", "warn", "warn", "bad", "bad"])
+
+    def test_three_colours_for_a_judgement_and_one_calm_colour_for_a_plain_figure(self):
+        good, warn, bad = (charts.tone_color(tone) for tone in ("good", "warn", "bad"))
+        plain = charts.tone_color(None)
+        self.assertEqual(len({good, warn, bad, plain}), 4)               # green is never used for a figure nobody judged
+        self.assertEqual(charts.tone_color("nonsense"), plain)
+
+    def test_the_old_role_names_reach_the_calm_colour_or_grey(self):
+        plain = charts.tone_color(None)
+        self.assertEqual(charts.series_color("series1"), plain); self.assertEqual(charts.series_color("series2"), plain)
+        self.assertEqual(charts.series_color("bad"), charts.tone_color("bad"))
+        greys = {charts.series_color(role) for role in ("series3", "series4", "series5", "muted1", "muted2", "muted3")}
+        self.assertFalse(greys & {charts.tone_color(tone) for tone in ("good", "warn", "bad")})   # a part with no meaning never looks like a state
+
+
+class RingTests(unittest.TestCase):
+    def test_a_ring_keeps_its_fraction_within_the_whole_and_says_what_it_shows(self):
+        ring = charts.RingGauge()
+        ring.set_fraction(1.4, "140% is not shown as more than all", "bad"); self.assertEqual((ring.fraction, ring.tone), (1.0, "bad"))
+        ring.set_fraction(-0.2); self.assertEqual(ring.fraction, 0.0)
+        ring.set_fraction(None); self.assertIsNone(ring.fraction); self.assertIsNone(ring.tooltip_at(1, 1, 64, 64))
+        ring.set_fraction(0.49, "49% of the main drive is used", "good"); self.assertEqual(ring.tooltip_at(1, 1, 64, 64), "49% of the main drive is used")
+
+
+class CurveTests(unittest.TestCase):
+    def test_the_smooth_line_passes_through_every_reading_and_never_leaves_the_range_between_neighbours(self):
+        import cairo
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, 200, 100); cr = cairo.Context(surface)
+        spots = [(0, 90), (40, 90), (80, 10), (120, 10), (160, 60), (200, 60)]
+        charts.trace(cr, spots)
+        left, top, right, bottom = cr.path_extents()
+        self.assertAlmostEqual(top, 10, delta=0.01); self.assertAlmostEqual(bottom, 90, delta=0.01)   # no overshoot above the highest or below the lowest reading
+        ends = [tuple(points[-2:]) for kind, points in cr.copy_path() if points]
+        self.assertEqual(ends, spots)
+
+
+
+class QuickLookToneTests(unittest.TestCase):
+    def test_each_row_is_judged_by_what_it_is_about(self):
+        from types import SimpleNamespace as N
+        from datetime import datetime
+        from my_fedora_center import dashboard_insights as I
+        self.assertEqual([I.services_tone(None), I.services_tone({"running": 3, "failed": 0}), I.services_tone({"failed": 1})], [None, "good", "bad"])
+        source = lambda *items: N(state="updates_available", updates=list(items))
+        check = lambda *items: N(sources=[source(*items)])
+        self.assertEqual(I.updates_tone(check()), "good"); self.assertEqual(I.updates_tone(check(N(kind="bugfix", severity=""))), "good")
+        self.assertEqual(I.updates_tone(check(N(kind="security", severity="Moderate"))), "warn")
+        self.assertEqual(I.updates_tone(check(N(kind="security", severity="Important"))), "bad")
+        self.assertIsNone(I.updates_tone(N(sources=[N(state="failed", updates=[])])))
+        self.assertEqual([I.startup_tone(N(total_seconds=s)) for s in (20, 45.9, 91)], ["good", "warn", "bad"]); self.assertIsNone(I.startup_tone(N(total_seconds=None)))
+        scan = lambda *severities: N(events=[N(severity=value) for value in severities], checked_at=datetime.now())
+        self.assertEqual([I.journal_tone(scan()), I.journal_tone(scan(6, 4)), I.journal_tone(scan(6, 3)), I.journal_tone(scan(2))], ["good", "good", "warn", "bad"])
+        drives = lambda *statuses: N(drives=[N(status=value) for value in statuses])
+        self.assertEqual([I.disk_tone(drives("Good")), I.disk_tone(drives("Good", "Caution")), I.disk_tone(drives("Bad")), I.disk_tone(drives())], ["good", "warn", "bad", None])
+        self.assertEqual([I.firmware_tone(None), I.firmware_tone([]), I.firmware_tone(["x"])], [None, "good", "warn"])
+        self.assertEqual([I.cleanup_tone(None, 50), I.cleanup_tone([], 49), I.cleanup_tone([], 80), I.cleanup_tone([], 95), I.cleanup_tone([], None)], [None, "good", "warn", "bad", "good"])
+        self.assertEqual([I.sensors_tone(()), I.sensors_tone((("CPU", 60, 100),)), I.sensors_tone((("CPU", 80, 100),)), I.sensors_tone((("GPU", 85, 94),))], [None, "good", "warn", "bad"])
+
+
+class AxisTests(unittest.TestCase):
+    def test_the_axis_top_is_a_round_figure_at_or_above_the_tallest_column(self):
+        for value, expected in ((1271688101, 1.5e9), (4618437280, 5e9), (0.9, 1.0), (101, 150), (3, 3), (0, 1.0)):
+            self.assertEqual(charts.nice_ceiling(value), expected)
+
+
+class BatteryDrawTests(unittest.TestCase):
+    def test_battery_draw_says_where_the_power_comes_from_when_the_battery_is_not_used(self):
+        from types import SimpleNamespace as N
+        from my_fedora_center.dashboard_view import battery_draw_words
+        self.assertEqual([battery_draw_words(None), battery_draw_words(N(status="Full")), battery_draw_words(N(status="Not charging")), battery_draw_words(N(status="Charging"))],
+                         ["No battery", "On charger", "On charger", "Charging"])
+
+
+if __name__ == "__main__":
+    unittest.main()

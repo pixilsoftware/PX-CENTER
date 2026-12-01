@@ -1,0 +1,233 @@
+/* Top bar: the chosen figures, kept as short as they can be, with clear room between one figure and the next. */
+.mfc-panel {
+  spacing: 15px;
+}
+
+.mfc-panel-item {
+  spacing: 4px;
+}
+
+.mfc-panel-line {
+  spacing: 6px;
+}
+
+/* Something in the app's notification center is unread. */
+.mfc-panel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background-color: #ff9f0a;
+}
+
+/* The short name before a number (CPU, MEM, DISK, LOAD): smaller and dimmer than the number it names. */
+.mfc-panel-name {
+  font-size: 0.78em;
+  font-weight: 600;
+}
+
+.mfc-panel-icon {
+  icon-size: 13px;
+}
+
+.mfc-panel-label {
+  font-feature-settings: "tnum";
+}
+
+.mfc-panel-warn {
+  color: #ff7b63;
+}
+
+/* The top bar menu: the same glass as the widgets, kept dark in both the light and the dark style so white text stays readable. */
+.popup-menu-content.mfc-menu {
+  background-color: rgb(46, 48, 60);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 22px;
+  padding: 8px 4px;
+  color: #ffffff;
+}
+
+.mfc-menu .popup-menu-item {
+  color: #ffffff;
+  border-radius: 12px;
+}
+
+/* The figure rows cannot be clicked, which the shell's own style would dim: they are information, so they stay fully bright. */
+.mfc-menu .popup-menu-item.mfc-menu-row:insensitive, .mfc-menu .mfc-menu-row:insensitive .mfc-menu-title, .mfc-menu .mfc-menu-row:insensitive .mfc-menu-value {
+  color: #ffffff;
+}
+
+.mfc-menu .mfc-menu-row:insensitive .mfc-menu-detail {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.mfc-menu .popup-menu-item:hover, .mfc-menu .popup-menu-item:focus, .mfc-menu .popup-menu-item:selected, .mfc-menu .popup-menu-item:checked {
+  background-color: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+}
+
+.mfc-menu .popup-menu-item:active {
+  background-color: rgba(255, 255, 255, 0.20);
+}
+
+.mfc-menu .popup-separator-menu-item-separator {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.mfc-menu .popup-sub-menu {
+  background-color: rgba(0, 0, 0, 0.16);
+  border-radius: 12px;
+}
+
+.mfc-menu .mfc-menu-attention {
+  background-color: rgba(255, 159, 10, 0.20);
+  font-weight: 600;
+  margin: 0 6px 6px 6px;
+}
+
+.mfc-menu .mfc-menu-attention:hover, .mfc-menu .mfc-menu-attention:focus, .mfc-menu .mfc-menu-attention:selected {
+  background-color: rgba(255, 159, 10, 0.32);
+}
+
+.mfc-menu-row {
+  spacing: 10px;
+  min-width: 330px;
+}
+
+.mfc-menu-title {
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.mfc-menu-detail {
+  font-size: 9pt;
+  color: rgba(255, 255, 255, 0.70);
+  font-feature-settings: "tnum";
+}
+
+.mfc-menu-value {
+  color: #ffffff;
+  font-size: 12.5pt;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+/* Desktop widgets: glass cards. Each card is two layers: the blurred wallpaper behind (.mfc-glass-back),
+   then a lit, lightly tinted pane (.mfc-glass) with a bright rim, so the figures stay readable on any wallpaper. */
+/* One fixed width: a long line is cut short with "…" instead of making its card, and the whole column, wider. */
+.mfc-widget {
+  width: 272px;
+  min-height: 172px;
+  color: #ffffff;
+}
+
+.mfc-glass-back {
+  border-radius: 26px;
+  background-color: rgba(52, 54, 64, 0.50);
+}
+
+/* No wallpaper picture to show through (a plain colour, a slideshow): a darker tint keeps the text readable. */
+.mfc-glass-back.mfc-glass-plain {
+  background-color: rgba(34, 36, 44, 0.68);
+}
+
+.mfc-glass {
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background-gradient-direction: vertical;
+  background-gradient-start: rgba(255, 255, 255, 0.17);
+  background-gradient-end: rgba(12, 14, 24, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  padding: 15px 18px 14px 18px;
+}
+
+.mfc-widget:hover .mfc-glass {
+  border-color: rgba(255, 255, 255, 0.42);
+  background-gradient-start: rgba(255, 255, 255, 0.22);
+}
+
+.mfc-widget-heading {
+  spacing: 8px;
+}
+
+.mfc-widget-chip {
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.mfc-widget-icon {
+  icon-size: 14px;
+  color: #ffffff;
+}
+
+.mfc-widget-title {
+  font-size: 10.5pt;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.84);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.30);
+}
+
+.mfc-widget-value {
+  font-size: 25pt;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+  margin-top: 4px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+.mfc-widget-chart {
+  height: 34px;
+  margin: 4px 0 6px 0;
+}
+
+.mfc-widget-lines {
+  spacing: 1px;
+}
+
+/* The small size: half the width and under half the height of a large card, so four of them take the room of one.
+   It keeps the name, the figure and a slim chart. */
+.mfc-widget.mfc-small {
+  width: 129px;
+  min-height: 82px;
+}
+
+.mfc-small .mfc-glass-back, .mfc-small .mfc-glass {
+  border-radius: 20px;
+}
+
+.mfc-small .mfc-glass {
+  padding: 10px 12px 10px 12px;
+}
+
+.mfc-small .mfc-widget-heading {
+  spacing: 6px;
+}
+
+.mfc-small .mfc-widget-chip {
+  border-radius: 7px;
+  padding: 3px;
+}
+
+.mfc-small .mfc-widget-icon {
+  icon-size: 12px;
+}
+
+.mfc-small .mfc-widget-title {
+  font-size: 9pt;
+}
+
+.mfc-small .mfc-widget-value {
+  font-size: 15.5pt;
+  margin-top: 2px;
+}
+
+.mfc-small .mfc-widget-chart {
+  height: 8px;
+  margin: 3px 0 0 0;
+}
+
+.mfc-widget-detail {
+  font-size: 9.5pt;
+  color: rgba(255, 255, 255, 0.74);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.30);
+}

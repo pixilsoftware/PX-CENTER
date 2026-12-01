@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>My Fedora Center</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="12" x2="0" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#62a0ea"/>
+      <stop offset="1" stop-color="#3584e4"/>
+    </linearGradient>
+  </defs>
+  <!-- base and depth -->
+  <rect x="12" y="20" width="104" height="96" rx="22" fill="#1a5fb4"/>
+  <rect x="12" y="12" width="104" height="96" rx="22" fill="url(#face)"/>
+  <rect x="12.5" y="12.5" width="103" height="95" rx="21.5" fill="none" stroke="#ffffff" stroke-opacity=".18"/>
+  <!-- usage ring: track and ~70% arc -->
+  <circle cx="64" cy="55" r="25" fill="none" stroke="#ffffff" stroke-opacity=".28" stroke-width="9"/>
+  <circle cx="64" cy="55" r="25" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="110 200" transform="rotate(-90 64 55)"/>
+  <!-- live pulse -->
+  <polyline points="49,56 56,56 60,46 67,65 71,55 79,55" fill="none" stroke="#ffffff"
+            stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- progress bar -->
+  <rect x="34" y="92" width="60" height="7" rx="3.5" fill="#ffffff" fill-opacity=".28"/>
+  <rect x="34" y="92" width="38" height="7" rx="3.5" fill="#ffffff"/>
+</svg>

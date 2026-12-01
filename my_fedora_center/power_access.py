@@ -1,0 +1,57 @@
+"""Letting this user read the processor's power.
+
+The processor counts the energy it uses, and Linux keeps that counter for administrators: read very often, it can hint
+at what another program is computing. So on a freshly installed Fedora the Sensors page has no power figure. Turning
+this on writes one small system rule that makes the counter readable by every user of this computer, now and after each
+restart; turning it off removes that rule and closes the counter again. Both are one step that asks for the password,
+and both say exactly what they write."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from my_fedora_center.update_installer import Step
+
+RULE_PATH = Path("/etc/udev/rules.d/70-my-fedora-center-processor-power.rules")
+RULE_TEXT = ('# Written by My Fedora Center when "Show processor power" was turned on. It lets every user of this computer read how much\n'
+             '# power the processor uses. Turn it off on the Sensors page, or delete this file and restart.\n'
+             'SUBSYSTEM=="powercap", KERNEL=="intel-rapl:*", RUN+="/usr/bin/chmod a+r /sys/%p/energy_uj"')
+COUNTERS = "/sys/class/powercap/intel-rapl:*/energy_uj"
+
+
+def rule_installed(path: Path = RULE_PATH) -> bool:
+    """True when the rule this app writes is in place (a rule someone made by hand under another name is not ours to remove)."""
+    try: return path.is_file()
+    except OSError: return False
+
+
+def enable_script(path: Path = RULE_PATH, udevadm: str = "/usr/bin/udevadm", counters: str = COUNTERS) -> str:
+    """Write the rule, then open the counters that exist right now so no restart is needed. The text is fixed: nothing
+    from the person or from the computer's readings is put into it."""
+    assert "'" not in RULE_TEXT and "'" not in str(path)
+    return (f"/usr/bin/printf '%s\\n' '{RULE_TEXT}' > '{path}' && /usr/bin/chmod 0644 '{path}' && {udevadm} control --reload; "
+            f"for counter in {counters}; do [ -e \"$counter\" ] && /usr/bin/chmod a+r \"$counter\"; done; [ -f '{path}' ]")
+
+
+def disable_script(path: Path = RULE_PATH, udevadm: str = "/usr/bin/udevadm", counters: str = COUNTERS) -> str:
+    """Remove the rule and close the counters again, back to how Fedora ships."""
+    assert "'" not in str(path)
+    return (f"/usr/bin/rm -f '{path}' && {udevadm} control --reload; "
+            f"for counter in {counters}; do [ -e \"$counter\" ] && /usr/bin/chmod go-r \"$counter\"; done; [ ! -e '{path}' ]")
+
+
+def enable_step() -> Step:
+    return Step("Let this computer's users read processor power", ("pkexec", "/usr/bin/sh", "-c", enable_script()), done="Processor power can be read now, and after every restart.")
+
+
+def disable_step() -> Step:
+    return Step("Close processor power to ordinary users again", ("pkexec", "/usr/bin/sh", "-c", disable_script()), done="Only an administrator can read processor power again.")
+
+
+ENABLE_QUESTION = ("Fedora lets only an administrator read how much power the processor uses, so this page cannot show it.\n\n"
+                   "Turning this on writes one small system rule that lets every user and every program on this computer read that figure, "
+                   "now and after each restart. Nothing else is changed, and you can turn it off again here.\n\n"
+                   "Why it is closed by default: read thousands of times a second, the figure can hint at what another program is computing. "
+                   "On a personal computer that only you use the risk is small; on a shared computer, leave it off.\n\n"
+                   f"The rule is saved as {RULE_PATH}. You will be asked for your password.")
+DISABLE_QUESTION = ("This removes the rule My Fedora Center wrote and closes the processor's power figure to ordinary users again, the way Fedora ships. "
+                    "The Sensors page and the Dashboard will stop showing processor power.\n\nYou will be asked for your password.")

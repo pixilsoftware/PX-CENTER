@@ -135,7 +135,10 @@ class NetworkHistoryMixin:
         gateway = snapshot.default_gateway or "Unavailable"
         dns = ", ".join(snapshot.dns_servers) if snapshot.dns_servers else "Unavailable"
         self.summary_facts.set_label(f"Default gateway: {gateway} · DNS: {dns}")
-        for item in snapshot.interfaces[:4]:
+        # Adapters a person has (Wi-Fi, cable, mobile): the loopback and software interfaces (containers, bridges) are left out,
+        # and so is NetworkManager's "connected (externally)", which only means something else set them up.
+        real = [item for item in snapshot.interfaces if item.interface_type not in ("Virtual interface", "Loopback")]
+        for item in real[:4]:
             marker = "Active" if item is primary else "Available"
             self.summary_interfaces.append(
                 self._label(

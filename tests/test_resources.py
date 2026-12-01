@@ -27,7 +27,7 @@ class ResourceSamplerTests(unittest.TestCase):
         write(self.root, "sys/block/nvme0n1/device/model", "Fast Disk  \n")
         write(self.root, "sys/class/net/wlp2s0/statistics/rx_bytes", "1000\n"); write(self.root, "sys/class/net/wlp2s0/statistics/tx_bytes", "500\n")
         write(self.root, "sys/class/net/wlp2s0/type", "1\n"); write(self.root, "sys/class/net/wlp2s0/operstate", "up\n")
-        (self.root / "sys/class/net/wlp2s0/wireless").mkdir()
+        (self.root / "sys/class/net/wlp2s0/wireless").mkdir(); (self.root / "sys/class/net/wlp2s0/device").mkdir()   # a real adapter has a device behind it
         write(self.root, "sys/class/hwmon/hwmon0/name", "coretemp\n"); write(self.root, "sys/class/hwmon/hwmon0/temp1_input", "77000\n")
         write(self.root, "sys/class/hwmon/hwmon1/name", "nvme\n"); write(self.root, "sys/class/hwmon/hwmon1/temp1_input", "41850\n")
         self.sampler = ResourceSampler(self.root, clock=self.clock, gpu_model=lambda slot: "Test GPU")

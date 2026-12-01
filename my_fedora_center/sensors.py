@@ -239,7 +239,9 @@ def organize(devices: list[Device]) -> Overview:
                 elif kind.startswith("iwlwifi"): name = "Wi-Fi card"
                 if name: temperatures.append((name, reading))
             elif reading.kind == "fan" and reading.value is not None:
-                name = f"{device.name} {reading.label}"; fans.append((name, reading))
+                # A driver's own name ("dell_smm", "thinkpad") tells a person nothing: the fan's label is enough then.
+                raw = " " not in device.name and (device.name.islower() or "_" in device.name)
+                name = reading.label if raw else f"{device.name} {reading.label}"; fans.append((name, reading))
             elif reading.kind == "power" and kind in GPU_DEVICES and reading.value is not None:
                 name = f"{device.name} ({reading.label})"; other_power.append((device.name, reading))
             elif reading.kind == "clock":

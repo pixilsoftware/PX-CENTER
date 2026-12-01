@@ -241,6 +241,9 @@ class ResourceSampler:
         interfaces = []
         for name, (received, sent) in sorted(counters.items()):
             base = self._path("sys", "class", "net", name)
+            # Only adapters a person can point to: a bridge, a container's network (docker0, br-…, veth…) or a VPN tunnel is
+            # made by software, has no device behind it, and listed as "Ethernet" it read as a cable that was not working.
+            if not (base / "device").exists(): continue
             kind = "Wireless" if (base / "wireless").exists() else "Wired" if _read(base / "type") == "1" else "Other"
             before = previous.get(name) if previous else None
             speed = lambda now, then: max(0.0, (now - then) / elapsed) if before and elapsed else None

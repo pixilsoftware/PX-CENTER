@@ -300,7 +300,9 @@ class SensorsView(Gtk.ScrolledWindow):
     def _show_fans(self, overview: Overview) -> None:
         fans = [(name, reading.value, reading.high) for name, reading in overview.fans]
         top = max([high or value for _n, value, high in fans] + [1.0])
-        self.fan_rows.set_rows([(name, value / top, f"{value:,.0f} RPM", f"{name}: {value:,.0f} RPM") for name, value, _high in fans])
+        # A fan at 0 RPM is not broken: laptops stop it while the computer is cool. The figure says so in words.
+        self.fan_rows.set_rows([(name, value / top, f"{value:,.0f} RPM" if value else "Not spinning",
+                                 f"{name}: {value:,.0f} RPM" if value else f"{name}: not spinning; it starts when the computer warms up") for name, value, _high in fans])
         self.fan_card.set_visible(bool(fans))
 
     # ---- all readings ------------------------------------------------------------------------

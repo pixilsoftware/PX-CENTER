@@ -1,6 +1,6 @@
 Name:           my-fedora-center
-Version:        0.3.0
-Release:        2%{?dist}
+Version:        0.3.1
+Release:        1%{?dist}
 Summary:        See what needs attention on your Fedora computer
 License:        MIT
 Source0:        %{name}-%{version}.tar.gz
@@ -71,6 +71,11 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/gnome-shell/extensions/my-fedora-center@myfedoracenter.github.io/
 
 %changelog
+* Wed Dec 02 2026 My Fedora Center <noreply@localhost> - 0.3.1-1
+- Software network interfaces (containers, bridges, tunnels) no longer listed as cables on Performance or in the network summary.
+- An empty data-usage chart shows no axis figures.
+- Fans named plainly, and a stopped fan is "Not spinning" rather than 0 RPM.
+
 * Wed Dec 02 2026 My Fedora Center <noreply@localhost> - 0.3.0-2
 - Published under the MIT license.
 

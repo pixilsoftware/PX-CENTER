@@ -430,10 +430,11 @@ class ColumnChart(Chart):
         # The axis figures are measured, and the plot starts after the widest of them: a fixed margin cut "635.8 MB" to "35.8 MB".
         widest = max(self.create_pango_layout(self.formatter(int(maximum * fraction))).get_pixel_size()[0] for fraction in (0.5, 1.0))
         self._left = max(self.LEFT, widest + 14)
+        recorded = any(value for _day, value in self.days)   # nothing yet: no scale to read ("1.0 B" over nothing said nothing)
         for fraction in (0.5, 1.0):  # recessive grid
             y = baseline - plot_height * fraction
             self.ink(cr, grid_ink()); cr.set_line_width(1); cr.move_to(self._left, round(y) + 0.5); cr.line_to(width - self.RIGHT, round(y) + 0.5); cr.stroke()
-            self.text(cr, self.formatter(int(maximum * fraction)), self._left - 8, y, align="right", valign="middle")
+            if recorded: self.text(cr, self.formatter(int(maximum * fraction)), self._left - 8, y, align="right", valign="middle")
         self.ink(cr, 0.3); cr.move_to(self._left, baseline + 0.5); cr.line_to(width - self.RIGHT, baseline + 0.5); cr.stroke()
         if not self.days: return
         slot = self._slot(width); bar = max(2.0, slot - 2)  # 2px surface gap between adjacent bars

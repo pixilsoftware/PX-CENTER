@@ -84,5 +84,34 @@ class BatteryDrawTests(unittest.TestCase):
                          ["No battery", "On charger", "On charger", "Charging"])
 
 
+
+class SecondComputerReportTests(unittest.TestCase):
+    """What the first report from another computer (a Dell Latitude with Docker) showed wrong."""
+
+    def test_software_network_interfaces_are_not_listed_as_cables(self):
+        import tempfile
+        from pathlib import Path
+        from my_fedora_center import resources
+        with tempfile.TemporaryDirectory() as temporary:
+            net = Path(temporary) / "sys/class/net"
+            for name, physical in (("wlo1", True), ("enp0s31f6", True), ("docker0", False), ("br-bc060f0cb54d", False), ("veth1a2b", False), ("tailscale0", False)):
+                folder = net / name; folder.mkdir(parents=True); (folder / "type").write_text("1\n"); (folder / "operstate").write_text("up\n")
+                if physical: (folder / "device").mkdir()
+            sampler = resources.ResourceSampler.__new__(resources.ResourceSampler); sampler.root = Path(temporary)
+            listed = [item.name for item in sampler._interfaces({name: (1, 1) for name in ("wlo1", "enp0s31f6", "docker0", "br-bc060f0cb54d", "veth1a2b", "tailscale0")}, None, 0)]
+            self.assertEqual(listed, ["enp0s31f6", "wlo1"])
+
+    def test_a_fan_from_a_driver_with_a_technical_name_is_called_by_its_label(self):
+        import tempfile
+        from pathlib import Path
+        from my_fedora_center.sensors import SensorCollector, organize
+        with tempfile.TemporaryDirectory() as temporary:
+            hwmon = Path(temporary) / "hwmon"
+            for index, (driver, rpm) in enumerate((("dell_smm", "0"), ("Fancy Fan Board", "2400"))):
+                folder = hwmon / f"hwmon{index}"; folder.mkdir(parents=True); (folder / "name").write_text(driver + "\n"); (folder / "fan1_input").write_text(rpm + "\n")
+            fans = sorted((name, reading.value) for name, reading in organize(SensorCollector(hwmon=hwmon, powercap=Path(temporary) / "none", cpu=Path(temporary) / "none").sample()).fans)
+            self.assertIn(("Fan 1", 0.0), fans); self.assertTrue(any(name.startswith("Fancy Fan Board") for name, _value in fans))
+
+
 if __name__ == "__main__":
     unittest.main()

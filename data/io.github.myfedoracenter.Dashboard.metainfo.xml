@@ -19,6 +19,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.3.1" date="2026-12-02">
+      <description>
+        <p>Corrections found on a second computer: container and bridge network interfaces are no longer shown as cables, an empty data chart shows no scale, and fans are named plainly.</p>
+      </description>
+    </release>
     <release version="0.3.0" date="2026-11-29">
       <description>
         <p>Charts whose colours mean one thing (green fine, orange worth a look, red act now), rings for percentages, a warning when another program is changing packages, and a top bar and desktop widgets that fit small and scaled screens.</p>

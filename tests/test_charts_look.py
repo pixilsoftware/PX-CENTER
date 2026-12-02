@@ -124,5 +124,45 @@ class SensorNamesTests(unittest.TestCase):
         self.assertEqual(describe(Path("/nonexistent"), "acpitz")[0], "ACPI thermal zone")
 
 
+
+class SetupCheckTests(unittest.TestCase):
+    def _extension(self, installed=True, up_to_date=True, can_start=True, extensions_off=False):
+        from types import SimpleNamespace
+        status = SimpleNamespace(installed=installed, up_to_date=up_to_date, can_start=can_start, extensions_off=extensions_off)
+        return SimpleNamespace(status=lambda: status, install=lambda: True, turn_extensions_on=lambda: True)
+
+    def test_nothing_missing_means_no_window(self):
+        from unittest import mock
+        from my_fedora_center import setup_check
+        with mock.patch.object(setup_check.power_access, "rule_installed", return_value=False):
+            self.assertEqual(setup_check.find_gaps(power_locked=lambda: False, journal=lambda: False, extension=self._extension()), [])
+
+    def test_each_gap_is_found_and_in_order(self):
+        from unittest import mock
+        from my_fedora_center import setup_check
+        with mock.patch.object(setup_check.power_access, "rule_installed", return_value=False):
+            gaps = setup_check.find_gaps(power_locked=lambda: True, journal=lambda: True, extension=self._extension(up_to_date=False, extensions_off=True))
+        self.assertEqual([gap.key for gap in gaps], ["power", "journal", "extension", "extensions_off"])
+        self.assertEqual([gap.password for gap in gaps], [True, True, False, False])
+        with mock.patch.object(setup_check.power_access, "rule_installed", return_value=True):   # already opened by our rule: nothing to ask
+            self.assertEqual(setup_check.find_gaps(power_locked=lambda: True, journal=lambda: False, extension=self._extension()), [])
+        self.assertEqual(setup_check.find_gaps(power_locked=lambda: False, journal=lambda: False, extension=self._extension(can_start=False, installed=False)), [])   # not GNOME: nothing to offer
+
+    def test_one_password_for_everything_that_needs_it_and_only_a_plain_user_name(self):
+        from my_fedora_center import setup_check
+        gaps = setup_check.find_gaps(power_locked=lambda: False, journal=lambda: True, extension=self._extension())
+        step = setup_check.password_step([setup_check.Gap("power", "", "", "", True, False)] + gaps, user="sam.k")
+        self.assertEqual(step.command[:3], ("pkexec", "/usr/bin/sh", "-c"))
+        self.assertIn("70-my-fedora-center-processor-power.rules", step.command[3]); self.assertIn("usermod -aG systemd-journal sam.k", step.command[3])
+        self.assertIsNone(setup_check.password_step(gaps, user="x; rm -rf /"))
+        self.assertIsNone(setup_check.password_step([setup_check.Gap("extension", "", "", "", False, True)], user="a"))
+
+    def test_journal_access_by_group(self):
+        from my_fedora_center import setup_check
+        names = {1: "wheel", 2: "users", 3: "systemd-journal"}
+        self.assertFalse(setup_check.journal_closed(lambda: [1], names.get)); self.assertFalse(setup_check.journal_closed(lambda: [3], names.get))
+        self.assertTrue(setup_check.journal_closed(lambda: [2], names.get))
+
+
 if __name__ == "__main__":
     unittest.main()

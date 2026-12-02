@@ -86,6 +86,14 @@ class SettingsView(Gtk.ScrolledWindow):
         self.check_new_fedora = Adw.SwitchRow(title="Check for a new Fedora version", active=settings.check_new_fedora,
                                               subtitle="Asks fedoraproject.org which versions are out, and shows a reminder on the Dashboard. This contacts the internet; nothing else is sent.")
         self.check_new_fedora.connect("notify::active", lambda row, _p: self._save(check_new_fedora=row.get_active())); opening.add(self.check_new_fedora)
+        # The first-run window: what Fedora keeps for the person to allow (processor power, system messages) and the top bar extension.
+        self.setup_ask = Adw.SwitchRow(title="Say when a permission is missing", active=not settings.setup_never_ask,
+                                       subtitle="A small window lists what this app is not allowed to read yet, with one button to allow it all.")
+        self.setup_ask.connect("notify::active", lambda row, _p: self._save(setup_never_ask=not row.get_active())); opening.add(self.setup_ask)
+        check = Adw.ActionRow(title="Permissions and top bar", subtitle="See now what is missing, and allow it.")
+        check_button = Gtk.Button(label="Check Now", valign=Gtk.Align.CENTER)
+        check_button.connect("clicked", lambda button: button.get_root().get_application()._offer_setup(button.get_root(), forced=True))
+        check.add_suffix(check_button); opening.add(check)
         content.append(opening)
 
         background = ListCard(title="Background activity",

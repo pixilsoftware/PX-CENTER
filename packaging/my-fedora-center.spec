@@ -1,5 +1,5 @@
 Name:           my-fedora-center
-Version:        0.3.2
+Version:        0.4.0
 Release:        1%{?dist}
 Summary:        See what needs attention on your Fedora computer
 License:        MIT
@@ -71,6 +71,11 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/gnome-shell/extensions/my-fedora-center@myfedoracenter.github.io/
 
 %changelog
+* Wed Dec 02 2026 My Fedora Center <noreply@localhost> - 0.4.0-1
+- A small window when the app opens lists what this computer is missing (processor power, system messages, the top bar
+  extension, extensions switched off) and allows it all with one password. Nothing is shown when nothing is missing.
+- Settings can turn the window off and open it again with Check Now.
+
 * Wed Dec 02 2026 My Fedora Center <noreply@localhost> - 0.3.2-1
 - Sensors: graphics built into the processor are named on the Graphics tile, with where their heat is read.
 - Sensor devices with technical driver names get plain titles (Dell fan and sensors, USB-C power).

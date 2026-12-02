@@ -45,6 +45,7 @@ class Settings:
     panel_position: int = 2                 # where they sit in the top bar: 0 left, 1 middle, 2 right
     shell_interval: int = 2                 # seconds between readings for the top bar and widgets (1 livelier, 5 easier on the battery)
     shell_fahrenheit: bool = False          # top bar and widgets show temperatures in °F
+    setup_never_ask: bool = False           # the first-run window that lists missing permissions is not shown again (Settings still opens it)
     shell_bits: bool = False                # top bar and widgets show network speed in bits (Mbit/s), as internet plans are sold
     desktop_widgets: tuple[str, ...] = ("cpu", "memory", "network")
     desktop_widgets_small: tuple[str, ...] = ()   # the shown widgets that use the small size; the others are large

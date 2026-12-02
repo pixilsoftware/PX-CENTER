@@ -19,6 +19,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-02">
+      <description>
+        <p>A small window when the app opens says what Fedora keeps for you to allow, such as processor power or an outdated top bar extension, and allows it all at once.</p>
+      </description>
+    </release>
     <release version="0.3.2" date="2026-12-02">
       <description>
         <p>The Sensors page names graphics built into the processor, and gives sensor devices plain names.</p>

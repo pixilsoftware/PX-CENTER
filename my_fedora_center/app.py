@@ -364,8 +364,31 @@ class MyFedoraCenter(Adw.Application):
         return next((window for window in self.get_windows() if isinstance(window, MainWindow)), None)
     def _on_activate(self, application: Adw.Application) -> None:
         window = self._main_window()
+        first = window is None
         if window is None: window = MainWindow(application)
         window.present()
+        if first: GLib.timeout_add(1500, lambda: (self._offer_setup(window), GLib.SOURCE_REMOVE)[1])
+
+    def _offer_setup(self, window, forced: bool = False) -> None:
+        """When the app opens: if this computer is missing a permission or the top bar extension, say so once, in a small
+        window that gives them all in one go. Nothing is shown when nothing is missing, or after "Don't Ask Again"."""
+        from my_fedora_center.settings import load_settings, update_settings
+        if not forced and load_settings().setup_never_ask: return
+        def work() -> None:
+            from my_fedora_center import setup_check
+            gaps = setup_check.find_gaps()
+            GLib.idle_add(lambda: (self._show_setup(window, gaps, forced), GLib.SOURCE_REMOVE)[1])
+        threading.Thread(target=work, daemon=True).start()
+
+    def _show_setup(self, window, gaps, forced: bool) -> None:
+        from my_fedora_center.settings import update_settings
+        if not gaps:
+            if forced:
+                from my_fedora_center.task_panel import notice
+                notice(window, "Nothing is missing", "Every permission this app can use is given, and the top bar extension is up to date.")
+            return
+        from my_fedora_center.setup_dialog import SetupDialog
+        SetupDialog(gaps, lambda: update_settings(setup_never_ask=True)).present(window)
     def _on_command_line(self, _application: Adw.Application, command_line: Gio.ApplicationCommandLine) -> int:
         # "--mini" (the launcher's Mini View action) opens only the small window.
         arguments = command_line.get_arguments()[1:]

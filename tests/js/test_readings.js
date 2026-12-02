@@ -1,5 +1,5 @@
 // Run with: gjs -m tests/js/test_readings.js <extension folder>. Prints "ok" or throws.
-import {agoText, arrangeCards, chartTone, largeCardsFit, shortDuration, nearestCell, snapCards, batteryPower, busiestApps, compact, findGpus, formatDegrees, formatSpeed, parseProcStat, readGpu, shortRate, formatMemory, connectionKind, cpuPercent, formatDuration, parseDiskstats, parseLoadavg, parseUptime, defaultInterface, describe, formatBytes, formatRate, parseCpu, parseMeminfo, parseNetDev, Sampler} from '../../shell-extension/my-fedora-center@myfedoracenter.github.io/readings.js';
+import {agoText, arrangeCards, chartTone, largeCardsFit, shortDuration, nearestCell, snapCards, batteryPower, busiestApps, compact, findGpus, formatDegrees, formatSpeed, parseProcStat, readGpu, shortRate, formatMemory, connectionKind, cpuPercent, formatDuration, parseDiskstats, parseLoadavg, parseUptime, defaultInterface, describe, formatBytes, formatRate, parseCpu, parseMeminfo, parseNetDev, Sampler} from '../../shell-extension/px-center@pixilsoftware.github.io/readings.js';
 import GLibForFiles from 'gi://GLib';
 
 function equal(actual, expected, what) {
@@ -99,7 +99,7 @@ equal([net.wifi.value, net.wifi.meter, net.wifi.lines], ['Home network wi…', 0
 equal([net.updates.value, net.updates.lines], ['12 waiting', ['2 of them for security', 'Checked today at 09:05']], 'updates widget');
 const quiet = describe({...busy, wifi: {name: null}, updates: {checked_at: '2026-11-16T09:05', total: 0, security: 0}}, 8, {now: noon});
 equal([quiet.wifi.value, quiet.wifi.meter, quiet.updates.value, quiet.updates.lines], ['Not connected', null, 'Up to date', ['Nothing to install', 'Checked yesterday at 09:05']], 'not connected, nothing to install');
-equal([describe({...busy, wifi: {missing: true}}, 8).wifi.value, describe(busy, 8).updates.lines], ['No Wi-Fi', ['Open My Fedora Center once to check']], 'no adapter, never checked');
+equal([describe({...busy, wifi: {missing: true}}, 8).wifi.value, describe(busy, 8).updates.lines], ['No Wi-Fi', ['Open PX-CENTER once to check']], 'no adapter, never checked');
 // Arranging the widgets: large cards are 272x178, small ones 129x82, 14 apart, in columns no taller than four large cards.
 const order = (...names) => names.map(name => ({key: name.replace('*', ''), small: name.endsWith('*')}));
 const tall = 4 * 178 + 3 * 14;

@@ -6,13 +6,13 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
-from my_fedora_center.dashboard_insights import (attention_items, change_rows, cleanup_summary, disk_summary, firmware_summary,
+from px_center.dashboard_insights import (attention_items, change_rows, cleanup_summary, disk_summary, firmware_summary,
                                                  power_caption, power_duration, sensors_summary)
-from my_fedora_center.disk_health import HealthScan
-from my_fedora_center.hardware import BatteryPower, ThermalReading, battery_power
-from my_fedora_center.maintenance import CleanupItem, FirmwareUpdate
-from my_fedora_center.settings import load_settings
-from my_fedora_center.update_installer import HistoryEntry
+from px_center.disk_health import HealthScan
+from px_center.hardware import BatteryPower, ThermalReading, battery_power
+from px_center.maintenance import CleanupItem, FirmwareUpdate
+from px_center.settings import load_settings
+from px_center.update_installer import HistoryEntry
 
 
 def drive(status, percent=None, temperature=None):
@@ -117,13 +117,13 @@ if __name__ == "__main__":
 
 class SmallFixesTests(unittest.TestCase):
     def test_percent_axis_labels_stay_distinct_on_small_scales(self):
-        from my_fedora_center.charts import format_percent
+        from px_center.charts import format_percent
         self.assertEqual([format_percent(v) for v in (1.15, 0.575, 0.0, 50.0, 100.0)], ["1.1%", "0.6%", "0%", "50%", "100%"])
 
 
 class TransactionWordingTests(unittest.TestCase):
     def test_removal_says_removing_and_upgrades_say_old_version(self):
-        from my_fedora_center.update_installer import ProgressTracker
+        from px_center.update_installer import ProgressTracker
         removal = ProgressTracker(); removal.phase = "transaction"; removal.feed("[3/40] Removing zenity-0:4.2.2-1.fc44.x86_64 100% |")
         self.assertTrue(removal.text.startswith("Removing — 3 of 40: zenity"), removal.text)
         upgrade = ProgressTracker(); upgrade.phase = "transaction"
@@ -131,8 +131,8 @@ class TransactionWordingTests(unittest.TestCase):
         self.assertTrue(upgrade.text.startswith("Removing old version"), upgrade.text)
 
     def test_offline_note_only_for_package_changes_while_updates_wait(self):
-        from my_fedora_center.maintenance import offline_note
-        from my_fedora_center.update_installer import Step
+        from px_center.maintenance import offline_note
+        from px_center.update_installer import Step
         remove = [Step("x", ("pkexec", "dnf5", "autoremove", "--assumeyes"))]
         clean = [Step("x", ("pkexec", "dnf5", "clean", "packages"))]
         self.assertIn("cancels them", offline_note(remove, pending=True))
@@ -144,7 +144,7 @@ class TransactionWordingTests(unittest.TestCase):
 class OfflinePendingTests(unittest.TestCase):
     def test_prepared_download_counts_until_the_package_database_changes(self):
         import os
-        from my_fedora_center.maintenance import offline_pending
+        from px_center.maintenance import offline_pending
         with tempfile.TemporaryDirectory() as folder:
             marker, state, rpmdb = Path(folder, "system-update"), Path(folder, "state.toml"), Path(folder, "rpmdb.sqlite")
             rpmdb.write_text(""); os.utime(rpmdb, (1000, 1000))
@@ -153,6 +153,6 @@ class OfflinePendingTests(unittest.TestCase):
             self.assertTrue(offline_pending(marker, state, rpmdb))
             os.utime(rpmdb, (3000, 3000))  # something changed packages since: dnf has dropped it
             self.assertFalse(offline_pending(marker, state, rpmdb))
-            from my_fedora_center.maintenance import offline_state
+            from px_center.maintenance import offline_state
             self.assertEqual(offline_state(marker, state, rpmdb), "stale")
             marker.write_text(""); self.assertTrue(offline_pending(marker, state, rpmdb))

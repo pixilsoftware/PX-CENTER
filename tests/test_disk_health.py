@@ -5,7 +5,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk
 
-from my_fedora_center.disk_health import ATA, BAD, CAUTION, DRIVE, GOOD, NVME, UNKNOWN, DiskHealthCollector, assess_ata, assess_nvme
+from px_center.disk_health import ATA, BAD, CAUTION, DRIVE, GOOD, NVME, UNKNOWN, DiskHealthCollector, assess_ata, assess_nvme
 
 HEALTHY = {"avail_spare": 100, "spare_thresh": 5, "percent_used": 4, "media_errors": 0, "num_err_log_entries": 4037,
            "power_cycles": 1827, "unsafe_shutdowns": 119, "total_data_read": 10, "total_data_written": 20, "wctemp": 354, "cctemp": 355, "temp_sensors": [309, 311, 0]}
@@ -77,7 +77,7 @@ class CollectorTests(unittest.TestCase):
 class ViewTests(unittest.TestCase):
     def test_page_shows_each_drive_and_the_selected_drives_details(self):
         Adw.init()
-        from my_fedora_center.disk_health_view import DiskHealthView
+        from px_center.disk_health_view import DiskHealthView
         collector = DiskHealthCollector(fake_bus(OBJECTS, {"/d/nvme": HEALTHY, "/d/sata": []}))
         view = DiskHealthView(collector); view._show(collector.scan())
         tiles, child = [], view.drive_strip.get_first_child()
@@ -89,7 +89,7 @@ class ViewTests(unittest.TestCase):
     def test_self_test_progress_and_result(self):
         Adw.init()
         from dataclasses import replace
-        from my_fedora_center.disk_health_view import DiskHealthView
+        from px_center.disk_health_view import DiskHealthView
         collector = DiskHealthCollector(fake_bus(OBJECTS, {"/d/nvme": HEALTHY, "/d/sata": []}))
         drive = collector.scan().drives[0]
         view = DiskHealthView(collector)
@@ -104,7 +104,7 @@ class ViewTests(unittest.TestCase):
         self.assertIn("Starting the self-test…", labels(view._selftest_card(replace(drive, selftest="inprogress", selftest_remaining=100))))
         self.assertIn("The self-test passed.", labels(view._selftest_card(replace(drive, selftest="success"))))
         view._selftests[drive.object_path] = "inprogress"
-        from my_fedora_center.disk_health import HealthScan
+        from px_center.disk_health import HealthScan
         from datetime import datetime
         view._show(HealthScan(datetime.now(), (replace(drive, selftest="success"),)))
         self.assertEqual(view._selftests[drive.object_path], "success")  # the finish was noticed
@@ -116,19 +116,19 @@ class AdministratorReadTests(unittest.TestCase):
 
     def drive(self, **changes):
         from dataclasses import replace
-        from my_fedora_center.disk_health import NO_REPORT_NOTE, DiskHealthCollector
+        from px_center.disk_health import NO_REPORT_NOTE, DiskHealthCollector
         common = dict(object_path="/org/freedesktop/UDisks2/drives/X", model="SKHynix_HFM512", serial="NY07", firmware="", size=512_000_000_000, removable=False, rotational=None)
         return replace(DiskHealthCollector._no_smart(common, "USB", NO_REPORT_NOTE), **{"device": "/dev/sda", **changes})
 
     def test_the_command_only_reads_and_only_whole_drives_are_accepted(self):
-        from my_fedora_center.disk_health import smartctl_command
+        from px_center.disk_health import smartctl_command
         self.assertEqual(smartctl_command("/dev/sda", "/usr/sbin/smartctl"), ("pkexec", "/usr/sbin/smartctl", "--json", "--all", "--", "/dev/sda"))
         for odd in ("/dev/sda1", "/dev/sda; rm -rf /", "sda", "/dev/../etc/passwd", "", "/dev/dm-0", "--set=aam,off"):
             with self.assertRaises(ValueError): smartctl_command(odd, "/usr/sbin/smartctl")
 
     def test_an_nvme_report_through_a_usb_adapter_is_judged_like_any_other_drive(self):
         from datetime import datetime
-        from my_fedora_center.disk_health import BAD, GOOD, health_from_smartctl
+        from px_center.disk_health import BAD, GOOD, health_from_smartctl
         report = {"firmware_version": "11010C00", "temperature": {"current": 38},
                   "nvme_smart_health_information_log": {"critical_warning": 0, "temperature": 38, "available_spare": 100, "available_spare_threshold": 10, "percentage_used": 7,
                                                         "data_units_read": 2_000_000, "data_units_written": 1_000_000, "power_cycles": 812, "power_on_hours": 4321,
@@ -142,7 +142,7 @@ class AdministratorReadTests(unittest.TestCase):
 
     def test_a_sata_report_and_an_adapter_that_hands_over_nothing(self):
         from datetime import datetime
-        from my_fedora_center.disk_health import BAD, CAUTION, UNKNOWN, health_from_smartctl
+        from px_center.disk_health import BAD, CAUTION, UNKNOWN, health_from_smartctl
         now = datetime(2026, 11, 17, 16, 30)
         table = [{"id": 5, "name": "Reallocated_Sector_Ct", "value": 90, "worst": 90, "thresh": 10, "raw": {"value": 12}}, {"id": 9, "name": "Power_On_Hours", "value": 99, "worst": 99, "thresh": 0, "raw": {"value": 900}}]
         disk = health_from_smartctl(self.drive(), {"smart_status": {"passed": True}, "ata_smart_attributes": {"table": table}, "rotation_rate": 5400, "power_on_time": {"hours": 900}, "power_cycle_count": 50}, now)
@@ -154,8 +154,8 @@ class AdministratorReadTests(unittest.TestCase):
     def test_refusals_and_broken_answers_become_plain_messages(self):
         import subprocess
         from unittest import mock
-        from my_fedora_center import disk_health
-        from my_fedora_center.disk_health import GOOD, admin_read_reason, read_with_admin
+        from px_center import disk_health
+        from px_center.disk_health import GOOD, admin_read_reason, read_with_admin
         answer = lambda code, text: (lambda command, **_options: subprocess.CompletedProcess(command, code, text, ""))
         with mock.patch.object(disk_health, "smartctl_path", return_value="/usr/sbin/smartctl"):
             self.assertIsNone(admin_read_reason(self.drive()))
@@ -169,7 +169,7 @@ class AdministratorReadTests(unittest.TestCase):
             self.assertIn("smartmontools", admin_read_reason(self.drive())); self.assertEqual(read_with_admin(self.drive(), answer(0, "{}"))[0], None)
 
     def test_the_whole_drive_is_found_and_partitions_are_never_used(self):
-        from my_fedora_center.disk_health import BLOCK, PARTITION, DiskHealthCollector
+        from px_center.disk_health import BLOCK, PARTITION, DiskHealthCollector
         device = lambda name: list(name.encode()) + [0]
         objects = {"/b/sda1": {BLOCK: {"Drive": "/d/usb", "Device": device("/dev/sda1")}, PARTITION: {}}, "/b/sda": {BLOCK: {"Drive": "/d/usb", "Device": device("/dev/sda")}},
                    "/b/loop0": {BLOCK: {"Drive": "/", "Device": device("/dev/loop0")}}, "/b/dm": {BLOCK: {"Drive": "/d/usb2", "Device": device("/dev/dm-0")}}}

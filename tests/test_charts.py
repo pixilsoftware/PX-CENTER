@@ -13,12 +13,12 @@ class ChartAccessibilityTests(unittest.TestCase):
         Adw.init()
 
     def test_every_chart_is_an_image_for_assistive_technology(self):
-        from my_fedora_center.charts import ColumnChart, MeterBar, SegmentedBar, Sparkline, TimeSeriesChart
+        from px_center.charts import ColumnChart, MeterBar, SegmentedBar, Sparkline, TimeSeriesChart
         for chart in (Sparkline(), TimeSeriesChart(), ColumnChart(str), MeterBar(), SegmentedBar()):
             self.assertEqual(chart.get_accessible_role(), Gtk.AccessibleRole.IMG, type(chart).__name__)
 
     def test_a_tile_trend_is_one_unbroken_line_across_a_pause(self):
-        from my_fedora_center.charts import Sparkline
+        from px_center.charts import Sparkline
         start = datetime(2026, 11, 15, 19, 0)
         chart = Sparkline()
         chart.set_points([(start, 5.0), (start + timedelta(seconds=2), 6.0), (start + timedelta(seconds=120), 7.0)])
@@ -27,7 +27,7 @@ class ChartAccessibilityTests(unittest.TestCase):
         self.assertIn("5%", chart.tooltip_at(0, 10, 100, 34)); self.assertEqual(chart.tooltip_at(100, 10, 100, 34), "19:02:00 · 7%")
 
     def test_a_chart_with_a_time_axis_still_says_where_nothing_was_measured(self):
-        from my_fedora_center.charts import TimeSeriesChart
+        from px_center.charts import TimeSeriesChart
         start = datetime(2026, 11, 15, 19, 0)
         chart = TimeSeriesChart()
         chart.set_series([("CPU", "series1", [(start, 5.0), (start + timedelta(seconds=2), 6.0), (start + timedelta(seconds=600), 7.0)])])
@@ -35,7 +35,7 @@ class ChartAccessibilityTests(unittest.TestCase):
         self.assertIn("no readings", chart.tooltip_at(middle, 50, 640, 220))     # the faint bridge is drawn, but the tooltip stays honest
 
     def test_saved_history_axis_spans_the_whole_window(self):
-        from my_fedora_center.charts import TimeSeriesChart
+        from px_center.charts import TimeSeriesChart
         now = datetime(2026, 11, 15, 20, 31)
         chart = TimeSeriesChart()
         chart.set_series([("CPU", "series1", [(now - timedelta(minutes=2), 10.0), (now, 12.0)])], window=(now - timedelta(hours=24), now))
@@ -49,7 +49,7 @@ class ChartMemoryTests(unittest.TestCase):
     def test_replaced_charts_are_freed(self):
         import gc, weakref
         from gi.repository import GLib
-        from my_fedora_center.charts import LegendList, MeterList
+        from px_center.charts import LegendList, MeterList
         window = Gtk.Window(); box = Gtk.Box(); window.set_child(box); window.present()
         meters = MeterList(); legend = LegendList(); box.append(meters); box.append(legend); refs = []
         for _round in range(10):

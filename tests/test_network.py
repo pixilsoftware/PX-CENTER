@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from my_fedora_center.network import NetworkCollector, NetworkInterface, TrafficSampler, _split_nmcli, format_rate
+from px_center.network import NetworkCollector, NetworkInterface, TrafficSampler, _split_nmcli, format_rate
 
 
 class Clock:
@@ -89,7 +89,7 @@ class ConnectionCardTests(unittest.TestCase):
     @staticmethod
     def _snapshot(interfaces, default=None):
         from datetime import datetime
-        from my_fedora_center.network import NetworkSnapshot
+        from px_center.network import NetworkSnapshot
         return NetworkSnapshot(datetime(2026, 11, 18), tuple(interfaces), "192.0.2.1", default, (), "ready", "")
 
     CABLE = NetworkInterface("enp0s31f6", "Ethernet", "up", "connected", "Wired connection 1", "ethernet", None, None, 1000, (), (), 1, 1)
@@ -100,36 +100,36 @@ class ConnectionCardTests(unittest.TestCase):
     VPN = NetworkInterface("tun0", "VPN or tunnel", "up", "connected", "Work VPN", "tun", None, None, None, (), (), 1, 1)
 
     def test_a_cable_is_shown_as_the_connection_when_wifi_is_off(self):
-        from my_fedora_center.network import describe_connection
+        from px_center.network import describe_connection
         card = describe_connection(self._snapshot([self.CABLE, self.WIFI_OFF, self.LOOP, self.TAILSCALE], "enp0s31f6"))
         self.assertEqual((card.heading, card.name, card.interface), ("Connected by cable", "Wired connection 1", "enp0s31f6"))
         self.assertEqual(card.detail, "Network cable · enp0s31f6 · link speed 1 Gb/s")
         self.assertIn("network cable", card.state); self.assertIsNone(card.signal)
 
     def test_wifi_keeps_its_name_signal_and_profile(self):
-        from my_fedora_center.network import describe_connection
+        from px_center.network import describe_connection
         card = describe_connection(self._snapshot([self.WIFI, self.LOOP], "wlp2s0"), "wlp2s0", "Home 5G")
         self.assertEqual((card.heading, card.name, card.signal, card.detail), ("Connected Wi-Fi", "Home", 71, "Wi-Fi · wlp2s0 · profile Home 5G"))
 
     def test_the_connection_the_internet_uses_wins_and_the_other_is_mentioned(self):
-        from my_fedora_center.network import describe_connection
+        from px_center.network import describe_connection
         card = describe_connection(self._snapshot([self.CABLE, self.WIFI], "enp0s31f6"), "wlp2s0", "Home")
         self.assertEqual(card.heading, "Connected by cable"); self.assertIn("Wi-Fi (Home) is connected too", card.detail)
         self.assertEqual(describe_connection(self._snapshot([self.CABLE, self.WIFI], "wlp2s0")).heading, "Connected Wi-Fi")
 
     def test_a_vpn_does_not_hide_the_connection_under_it(self):
-        from my_fedora_center.network import describe_connection
+        from px_center.network import describe_connection
         self.assertEqual(describe_connection(self._snapshot([self.VPN, self.CABLE], "tun0")).interface, "enp0s31f6")
         self.assertEqual(describe_connection(self._snapshot([self.VPN, self.WIFI], "tun0")).interface, "wlp2s0")
 
     def test_nothing_connected_says_so_plainly(self):
-        from my_fedora_center.network import describe_connection
+        from px_center.network import describe_connection
         card = describe_connection(self._snapshot([self.WIFI_OFF, self.LOOP, self.TAILSCALE]))
         self.assertEqual((card.name, card.interface, card.signal), ("Not connected", None, None))
 
     def test_a_phone_on_a_usb_cable_reports_no_link_speed(self):
         from dataclasses import replace
-        from my_fedora_center.network import describe_connection, link_speed_text
+        from px_center.network import describe_connection, link_speed_text
         phone = replace(self.CABLE, name="enp0s20f0u1", connection_name="Wired connection 2", link_speed_mbps=-1)
         self.assertEqual(describe_connection(self._snapshot([phone], "enp0s20f0u1")).detail, "Network cable · enp0s20f0u1")
         self.assertEqual((link_speed_text(100), link_speed_text(2500), link_speed_text(None)), ("100 Mb/s", "2.5 Gb/s", ""))

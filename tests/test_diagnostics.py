@@ -4,8 +4,8 @@ import subprocess
 import threading
 import unittest
 
-from my_fedora_center.diagnostics import JournalCollector, JournalEvent, group_repeats, matches_event, message_shape, parse_event, sanitize_text
-from my_fedora_center.diagnostics_view import expanded_event_is_visible, toggled_event
+from px_center.diagnostics import JournalCollector, JournalEvent, group_repeats, matches_event, message_shape, parse_event, sanitize_text
+from px_center.diagnostics_view import expanded_event_is_visible, toggled_event
 
 ROOT = Path(__file__).resolve().parents[1]  # tests run from any folder
 
@@ -99,12 +99,12 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(sanitize_text("abcdef", 3), "abc…")
 
     def test_details_selection_is_invalidated_by_new_or_filtered_results(self):
-        source = (ROOT / "my_fedora_center/diagnostics_view.py").read_text(encoding="utf-8")
+        source = (ROOT / "px_center/diagnostics_view.py").read_text(encoding="utf-8")
         self.assertIn("self._expanded = None", source)
         self.assertIn("if not expanded_event_is_visible(self._expanded, events):", source)
 
     def test_inline_details_disclosure_uses_exact_event_identity_and_accessible_state(self):
-        source = (ROOT / "my_fedora_center/diagnostics_view.py").read_text(encoding="utf-8")
+        source = (ROOT / "px_center/diagnostics_view.py").read_text(encoding="utf-8")
         self.assertIn("event is self._expanded", source)
         self.assertIn("def _toggle_details", source)
         self.assertIn("card.append(self._event_details(event))", source)

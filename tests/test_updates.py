@@ -2,7 +2,7 @@ import subprocess
 import threading
 import unittest
 
-from my_fedora_center.updates import (SEP, UpdateCollector, UpdateItem, category_for, display_version, parse_advisories, parse_flatpak_size,
+from px_center.updates import (SEP, UpdateCollector, UpdateItem, category_for, display_version, parse_advisories, parse_flatpak_size,
                                       parse_installed, parse_repoquery, total_download)
 
 REPOQUERY = "\n".join(SEP.join(fields) for fields in (
@@ -79,7 +79,7 @@ class ParsingTests(unittest.TestCase):
         self.assertEqual(category_for("firefox", True), "Application")
 
     def test_restart_badge_skips_kernel_headers_and_tools(self):
-        from my_fedora_center.updates import needs_restart
+        from px_center.updates import needs_restart
         self.assertEqual([needs_restart(name) for name in ("kernel-core", "kernel-modules", "kernel-headers", "kernel-devel", "glibc", "bind-libs")],
                          [True, True, False, False, True, False])
 
@@ -90,14 +90,14 @@ if __name__ == "__main__":
 
 class CheckWordingTests(unittest.TestCase):
     def test_a_running_check_says_which_kind_and_for_how_long(self):
-        from my_fedora_center.updates_view import checking_text
+        from px_center.updates_view import checking_text
         self.assertEqual(checking_text(False, 2.7), "Reading the saved update list… 2 s")
         self.assertEqual(checking_text(True, 5), "Checking online: downloading the latest update list… 5 s")
         self.assertIn("1 min 05 s", checking_text(True, 65)); self.assertIn("several minutes", checking_text(True, 65))
 
     def test_a_finished_check_always_says_that_it_ended_and_what_it_found(self):
         from datetime import datetime
-        from my_fedora_center.updates_view import check_result_text
+        from px_center.updates_view import check_result_text
         at = datetime(2026, 11, 25, 22, 1)
         self.assertEqual(check_result_text(True, at, True, 2, 48.2), ("Online check finished at 22:01 (took 48 s): 2 updates.", True))
         self.assertEqual(check_result_text(True, at, True, 0, 1.0), ("Online check finished at 22:01: no updates.", True))

@@ -8,7 +8,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk
 
-from my_fedora_center.update_installer import (InstallPlan, Step, ProgressTracker, UpdateInstaller, describe_command, explain, package_name, parse_history,
+from px_center.update_installer import (InstallPlan, Step, ProgressTracker, UpdateInstaller, describe_command, explain, package_name, parse_history,
                                                parse_transaction, plain_error, steps_for, updated_since_boot)
 
 
@@ -157,8 +157,8 @@ class UpdatesSelectionTests(unittest.TestCase):
     def test_choosing_updates_builds_the_plan_and_enables_the_buttons(self):
         Adw.init()
         from datetime import datetime
-        from my_fedora_center.updates import UpdateCheck, UpdateItem, UpdateSourceResult
-        from my_fedora_center.updates_view import UpdatesView
+        from px_center.updates import UpdateCheck, UpdateItem, UpdateSourceResult
+        from px_center.updates_view import UpdatesView
         view = UpdatesView()
         fedora = UpdateSourceResult("Fedora packages", "updates_available", "", tuple(UpdateItem(f"pkg{i}", "1", "2", "updates") for i in range(15)))
         flatpak = UpdateSourceResult("Flatpak applications", "updates_available", "", (UpdateItem("org.gnome.Maps", "", "2", "flathub"),))
@@ -178,15 +178,15 @@ class UpdatesSelectionTests(unittest.TestCase):
 # These tests are about this app's own changes. Package work that happens to be running on the computer the tests run on
 # (someone updating in a terminal) must not decide whether they pass, so nothing is looked for outside.
 def setUpModule():
-    from my_fedora_center import outside_changes
+    from px_center import outside_changes
     global _real_find
     _real_find = outside_changes.find; outside_changes.find = lambda *_args, **_kwargs: None
-    from my_fedora_center import task_panel
+    from px_center import task_panel
     task_panel.CHANGES.stop_watching()   # a page built by an earlier test may have left the app-wide watcher running
 
 
 def tearDownModule():
-    from my_fedora_center import outside_changes
+    from px_center import outside_changes
     outside_changes.find = _real_find
 
 
@@ -206,7 +206,7 @@ class StoppingTests(unittest.TestCase):
 
     def run_and_stop(self, installer, steps, expect):
         import threading, time
-        from my_fedora_center.update_installer import InstallResult
+        from px_center.update_installer import InstallResult
         box = {}; lines = []
         worker = threading.Thread(target=lambda: box.update(result=installer.run(steps, lines.append))); worker.start()
         deadline = time.monotonic() + 5
@@ -216,7 +216,7 @@ class StoppingTests(unittest.TestCase):
 
     def test_a_flatpak_step_is_stopped_with_everything_it_started_and_later_steps_are_skipped(self):
         import time
-        from my_fedora_center.update_installer import STOPPED_MESSAGE
+        from px_center.update_installer import STOPPED_MESSAGE
         installer = self.real("echo started; sleep 30 & wait")
         steps = [Step("Install Maps", ("flatpak", "install", "x")), Step("Install Notes", ("flatpak", "install", "y"))]
         began = time.monotonic(); worker, box, _lines = self.run_and_stop(installer, steps, True); worker.join(timeout=8)
@@ -228,12 +228,12 @@ class StoppingTests(unittest.TestCase):
     def test_a_step_that_ignores_the_request_is_ended_for_good(self):
         from unittest import mock
         installer = self.real("trap '' TERM; echo started; sleep 30 & wait; sleep 30")
-        with mock.patch("my_fedora_center.update_installer.KILL_AFTER_SECONDS", 0.3):
+        with mock.patch("px_center.update_installer.KILL_AFTER_SECONDS", 0.3):
             worker, box, _lines = self.run_and_stop(installer, [Step("Update apps", ("flatpak", "update"))], True); worker.join(timeout=8)
         self.assertFalse(worker.is_alive()); self.assertTrue(box["result"].stopped)
 
     def test_an_administrator_step_is_never_stopped(self):
-        from my_fedora_center.update_installer import stoppable
+        from px_center.update_installer import stoppable
         self.assertFalse(stoppable(Step("Fedora packages", ("pkexec", "dnf5", "upgrade")))); self.assertFalse(stoppable(Step("Firewall", ("firewall-cmd", "--reload")))); self.assertFalse(stoppable(None))
         self.assertTrue(stoppable(Step("Flatpak applications", ("flatpak", "update"))))
         installer = self.real("echo started; sleep 1")
@@ -245,7 +245,7 @@ class StoppingTests(unittest.TestCase):
         self.assertTrue(result.ok); self.assertFalse(result.stopped); self.assertFalse(installer.stop())
 
     def test_a_quiet_step_is_explained_and_never_ended(self):
-        from my_fedora_center.update_installer import stall_text
+        from px_center.update_installer import stall_text
         root = Step("Fedora packages", ("pkexec", "dnf5", "upgrade")); app = Step("Flatpak applications", ("flatpak", "update"))
         self.assertIsNone(stall_text(10, root, False)); self.assertIn("Waiting for your password", stall_text(50, root, False))
         self.assertIsNone(stall_text(200, root, True)); self.assertIsNone(stall_text(10_000, None, True))
@@ -261,7 +261,7 @@ class RunningRecordTests(unittest.TestCase):
 
     def test_a_running_process_is_named_by_number_and_start_and_a_finished_one_is_forgotten(self):
         import os
-        from my_fedora_center.update_installer import RECORD_NAME, process_start, running_change, write_running
+        from px_center.update_installer import RECORD_NAME, process_start, running_change, write_running
         process = subprocess.Popen(["sleep", "30"], start_new_session=True)
         try:
             self.assertIsNotNone(process_start(process.pid)); self.assertEqual(process_start(process.pid), process_start(process.pid))
@@ -275,21 +275,21 @@ class RunningRecordTests(unittest.TestCase):
 
     def test_a_number_that_now_belongs_to_another_process_does_not_count(self):
         import json, os
-        from my_fedora_center.update_installer import RECORD_NAME, running_change
+        from px_center.update_installer import RECORD_NAME, running_change
         (self.folder / RECORD_NAME).write_text(json.dumps({"title": "Installing updates", "step": "Fedora packages", "pid": os.getpid(), "start": "1", "at": "2026-11-18T10:00:00"}))
         self.assertIsNone(running_change(self.folder)); self.assertFalse((self.folder / RECORD_NAME).exists())
         for broken in ("{not json", json.dumps({"pid": "x"}), json.dumps({"title": "t", "step": "s", "pid": True, "start": "1", "at": "2026-11-18T10:00:00"}), json.dumps([1, 2])):
             (self.folder / RECORD_NAME).write_text(broken); self.assertIsNone(running_change(self.folder)); self.assertFalse((self.folder / RECORD_NAME).exists())
 
     def test_a_process_name_with_spaces_and_brackets_is_read_and_a_finished_one_waiting_is_not_running(self):
-        from my_fedora_center.update_installer import process_start
+        from px_center.update_installer import process_start
         proc = self.folder / "proc"; (proc / "42").mkdir(parents=True); fields = ["S"] + ["0"] * 18 + ["987654"] + ["0"] * 10
         (proc / "42" / "stat").write_text("42 (odd) name (x)) " + " ".join(fields)); self.assertEqual(process_start(42, proc), "987654")
         (proc / "42" / "stat").write_text("42 (gone) " + " ".join(["Z"] + fields[1:])); self.assertIsNone(process_start(42, proc))
 
     def test_the_installer_writes_the_record_while_a_step_runs_and_removes_it_after(self):
         import threading, time
-        from my_fedora_center.update_installer import running_change
+        from px_center.update_installer import running_change
         installer = UpdateInstaller(self.folder, lambda command, **kwargs: subprocess.Popen(["sh", "-c", "echo started; sleep 1"], **kwargs), restart_check=lambda: (), poll_seconds=0.02)
         lines = []; worker = threading.Thread(target=lambda: installer.run([Step("Fedora packages", ("pkexec", "dnf5", "upgrade"))], lines.append, title="update install")); worker.start()
         deadline = time.monotonic() + 5
@@ -298,8 +298,8 @@ class RunningRecordTests(unittest.TestCase):
         self.assertEqual((during.title, during.step), ("Installing updates", "Fedora packages")); self.assertIsNone(running_change(self.folder))
 
     def test_the_lock_refuses_while_an_earlier_change_still_runs_and_opens_when_it_ends(self):
-        from my_fedora_center.task_panel import ChangeLock
-        from my_fedora_center.update_installer import write_running
+        from px_center.task_panel import ChangeLock
+        from px_center.update_installer import write_running
         lock = ChangeLock(self.folder); self.assertIsNone(lock.holder)
         process = subprocess.Popen(["sleep", "30"], start_new_session=True)   # stands for a step left running by a closed window
         try:

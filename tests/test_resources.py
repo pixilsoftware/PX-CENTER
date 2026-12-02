@@ -4,8 +4,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from my_fedora_center.app_processes import ProcessSampler, app_id_from_cgroup, group_by_app
-from my_fedora_center.resources import ResourceSampler
+from px_center.app_processes import ProcessSampler, app_id_from_cgroup, group_by_app
+from px_center.resources import ResourceSampler
 
 
 def write(root: Path, relative: str, text: str) -> None:
@@ -68,7 +68,7 @@ class ProcessSamplerTests(unittest.TestCase):
         self.assertEqual(app_id_from_cgroup("0::/user.slice/user@1000.service/app.slice/app-com.anthropic.Claude-179869.scope"), "com.anthropic.Claude")
 
     def test_helpers_outside_any_scope_belong_to_their_app_ancestor(self):
-        from my_fedora_center.app_processes import ProcessReading, resolve_apps
+        from px_center.app_processes import ProcessReading, resolve_apps
         def reading(pid, parent, app_id): return ProcessReading(pid, "p", app_id, parent, 0.0, 0, 0, None, None)
         readings = [reading(3199, 2865, None),                         # gnome-shell: no app
                     reading(8830, 3199, "brave-browser"),              # launcher in the Brave scope
@@ -80,7 +80,7 @@ class ProcessSamplerTests(unittest.TestCase):
 
     def test_a_program_named_like_an_installed_app_belongs_to_it(self):
         """An app that moves itself into a scope under another id (Electron) is still one app, not loose processes."""
-        from my_fedora_center.app_processes import ProcessReading, resolve_apps
+        from px_center.app_processes import ProcessReading, resolve_apps
         def reading(pid, name, parent, app_id): return ProcessReading(pid, name, app_id, parent, 0.0, 0, 0, None, None)
         readings = [reading(5906, "claude-desktop", 1, "com.anthropic.Claude"),   # its own scope id has no app entry
                     reading(5921, "claude-desktop", 5906, None),                   # a helper in a container cgroup

@@ -9,7 +9,7 @@ from gi.repository import Adw, Gtk
 
 
 def service(name, active, sub):
-    from my_fedora_center.services import Service
+    from px_center.services import Service
     return Service(name, f"{name} description", active, sub, "loaded", "system")
 
 
@@ -19,8 +19,8 @@ class FilterTests(unittest.TestCase):
         Adw.init()
 
     def test_service_filters_match_the_summary_categories_one_to_one(self):
-        from my_fedora_center.services import ServiceSource, service_state_counts
-        from my_fedora_center.services_view import ServicesView
+        from px_center.services import ServiceSource, service_state_counts
+        from px_center.services_view import ServicesView
         services = (service("a", "active", "running"), service("b", "active", "exited"), service("c", "inactive", "dead"),
                     service("d", "failed", "failed"), service("e", "activating", "start"))
         view = ServicesView(); view._sources = (ServiceSource("System services", "ready", "", services),)
@@ -34,8 +34,8 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(sum(value for key, value in reached.items() if key != "All"), 5)  # every service is reachable
 
     def test_each_service_row_uses_its_states_colour_in_the_summary_bar(self):
-        from my_fedora_center import services_view as module
-        from my_fedora_center.services import ServiceSource, service_state_category
+        from px_center import services_view as module
+        from px_center.services import ServiceSource, service_state_category
         services = (service("a", "active", "running"), service("b", "active", "exited"), service("c", "inactive", "dead"),
                     service("d", "failed", "failed"), service("e", "activating", "start"))
         used = []; real_stripe = module.state_stripe
@@ -52,8 +52,8 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(bar_roles, {label: module.STATE_ROLES[category] for label, category in module.SERVICE_FILTERS[1:]})
 
     def _diagnostics(self, severity_filter="All available severities", events=()):
-        from my_fedora_center.diagnostics import JournalScan, JournalSource
-        from my_fedora_center.diagnostics_view import DiagnosticsView
+        from px_center.diagnostics import JournalScan, JournalSource
+        from px_center.diagnostics_view import DiagnosticsView
         view = DiagnosticsView(); view._active = True
         view._scan = JournalScan(datetime(2026, 11, 15, 21, 0), (JournalSource("System journal", "ready", "", tuple(events)),), "Current boot", severity_filter, 100)
         return view
@@ -72,7 +72,7 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(reloads, [])
 
     def test_typed_unit_filter_waits_for_enter_and_does_not_hide_the_loaded_sample(self):
-        from my_fedora_center.diagnostics import JournalEvent
+        from px_center.diagnostics import JournalEvent
         events = [JournalEvent(datetime(2026, 11, 15, 21, 0), 6, "System journal", "hello", "app", unit, None, None, ()) for unit in ("a.service", "b.service")]
         view = self._diagnostics(events=events)
         view.service.set_text("a.service")
@@ -82,15 +82,15 @@ class FilterTests(unittest.TestCase):
         self.assertEqual(shown, 2)  # still the sample that was loaded (for all units)
 
     def test_an_all_severities_sample_without_errors_warns_that_errors_may_be_older(self):
-        from my_fedora_center.diagnostics import JournalEvent
+        from px_center.diagnostics import JournalEvent
         events = [JournalEvent(datetime(2026, 11, 15, 21, 0), 6, "System journal", "info", "app", None, None, None, ()) for _ in range(100)]
         view = self._diagnostics(events=events)
         view._render()
         self.assertIn("older errors may not appear", view.summary_caption.get_label())
 
     def test_apps_sort_applies_immediately(self):
-        from my_fedora_center.app_processes import AppGroup, ProcessReading
-        from my_fedora_center.apps_view import AppsView
+        from px_center.app_processes import AppGroup, ProcessReading
+        from px_center.apps_view import AppsView
         def reading(pid, cpu, memory): return ProcessReading(pid, f"p{pid}", None, 1, cpu, memory, 0, None, None)
         view = AppsView()
         others = [reading(1, 50.0, 10), reading(2, 1.0, 900)]

@@ -1,13 +1,13 @@
 ---
 name: fedora-visual-designer
-description: Design-first workflow for auditing, proposing, implementing, and visually validating My Fedora Center GTK4/libadwaita interfaces. Use for screen redesigns, visual polish, responsive layout work, or reference-driven UI changes in this repository; require two distinct proposals and user approval before application code changes.
+description: Design-first workflow for auditing, proposing, implementing, and visually validating PX-CENTER GTK4/libadwaita interfaces. Use for screen redesigns, visual polish, responsive layout work, or reference-driven UI changes in this repository; require two distinct proposals and user approval before application code changes.
 metadata:
-  short-description: Design My Fedora Center screens before coding
+  short-description: Design PX-CENTER screens before coding
 ---
 
 # Fedora Visual Designer
 
-Act as a senior desktop UI/UX designer for My Fedora Center. Optimize for clear hierarchy, compact information density, deliberate composition, and native GTK4/libadwaita feasibility—not for reuse of the nearest existing card helper.
+Act as a senior desktop UI/UX designer for PX-CENTER. Optimize for clear hierarchy, compact information density, deliberate composition, and native GTK4/libadwaita feasibility—not for reuse of the nearest existing card helper.
 
 ## Project boundary
 

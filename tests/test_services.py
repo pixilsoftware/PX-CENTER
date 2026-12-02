@@ -2,7 +2,7 @@ import subprocess
 import threading
 import unittest
 
-from my_fedora_center.services import Service, ServiceCollector, parse_services, service_state_category, service_state_counts, state_explanation
+from px_center.services import Service, ServiceCollector, parse_services, service_state_category, service_state_counts, state_explanation
 
 
 SYSTEM = "ssh.service loaded active running OpenSSH server daemon\nfailed.service loaded failed failed Failed example\n"

@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
-from my_fedora_center.network import NetworkInterface, NetworkSnapshot
-from my_fedora_center.network_usage import BudgetSettings, PassiveUsageTracker, UsageServiceManager, UsageStore, active_identity, billing_cycle_bounds, bytes_from_unit, format_usage_bytes
+from px_center.network import NetworkInterface, NetworkSnapshot
+from px_center.network_usage import BudgetSettings, PassiveUsageTracker, UsageServiceManager, UsageStore, active_identity, billing_cycle_bounds, bytes_from_unit, format_usage_bytes
 
 
 def snapshot(when, *, ssid="Home", profile="uuid-home", interface="wlan0", rx=100, tx=50, connected=True):
@@ -85,13 +85,13 @@ class PassiveUsageTests(unittest.TestCase):
             import os
             from unittest import mock
             blocked = Path(temporary) / "file"; blocked.write_text("x")
-            with mock.patch("my_fedora_center.network_usage.state_directory", return_value=blocked / "inside"):
+            with mock.patch("px_center.network_usage.state_directory", return_value=blocked / "inside"):
                 store, problem = UsageStore.open_or_empty()
             self.assertIsNotNone(problem); self.assertEqual(list(store.networks()), [])
             store.close()
 
     def test_tracker_reads_counters_between_full_readings(self):
-        from my_fedora_center import usage_tracker
+        from px_center import usage_tracker
         class Collector:
             def __init__(self): self.full = 0
             def collect(self): self.full += 1; return snapshot(datetime(2026, 11, 16, 10), rx=100, tx=50)
@@ -281,7 +281,7 @@ class CableUsageTests(unittest.TestCase):
             self.assertEqual([network.kind for network in UsageStore(path).networks()], ["cable", "wifi"])
 
     def test_a_changed_link_makes_the_tracker_read_everything_again_until_it_settles(self):
-        from my_fedora_center import usage_tracker
+        from px_center import usage_tracker
         self.assertEqual(usage_tracker.settle_after(None, {"eth0": "2"}, 0), 0)                 # the first look is not a change
         self.assertEqual(usage_tracker.settle_after({"eth0": "2"}, {"eth0": "3"}, 0), usage_tracker.SETTLE)
         self.assertEqual(usage_tracker.settle_after({"eth0": "3"}, {"eth0": "3", "usb0": "1"}, 1), usage_tracker.SETTLE)   # a phone was plugged in
@@ -295,7 +295,7 @@ class CableUsageTests(unittest.TestCase):
         usage_tracker.next_snapshot(collector, first, 1, changed=True); self.assertEqual(collector.full, 2)
 
     def test_the_note_under_the_button_says_where_data_is_counted(self):
-        from my_fedora_center.network_view_helpers import tracking_note
+        from px_center.network_view_helpers import tracking_note
         when = datetime(2026, 11, 18); home = active_identity(snapshot(when)); cable = active_identity(cable_snapshot(when))
         self.assertEqual(tracking_note("Tracking", cable, cable), "Counting on Wired connection 1 now")
         self.assertEqual(tracking_note("Tracking", home, cable), "Counting on Wired connection 1 now · showing Home")

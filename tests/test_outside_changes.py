@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from my_fedora_center import outside_changes as O
+from px_center import outside_changes as O
 
 
 def _process(proc: Path, pid: int, argv: list[str], parent: int = 1, start: int = 5000, comm: str | None = None, uid: int = 0, mounts: str = "mnt:[4026531841]", group: str = "0::/system.slice/x.service") -> None:
@@ -42,7 +42,7 @@ class ClassifyTests(unittest.TestCase):
         for line in ("dnf5 check-upgrade", "dnf5 repoquery --installed", "dnf5 upgrade --assumeno --refresh", "dnf5 history list", "dnf5 list --upgrades", "dnf5 makecache",
                      "dnf5 search vlc", "dnf5 search install", "dnf5 --repo x list upgrade", "dnf5 info remove", "dnf5 clean packages", "dnf5 offline status", "dnf5 system-upgrade log", "dnf5 --version", "rpm -qa", "rpm -qi bash", "rpm -V bash", "rpm -qf /usr/bin/ls",
                      "flatpak list", "flatpak remote-ls --updates", "flatpak update --appstream", "flatpak install --no-deploy x", "pkcon get-updates", "sudo -v",
-                     "/usr/bin/python3 -m my_fedora_center.app", "vim upgrade-notes.txt", "packagekitd", "dnf5daemon-server", ""):
+                     "/usr/bin/python3 -m px_center.app", "vim upgrade-notes.txt", "packagekitd", "dnf5daemon-server", ""):
             self.assertIsNone(O.classify(line.split()), line)
 
 
@@ -77,7 +77,7 @@ class FindTests(unittest.TestCase):
     def test_the_apps_own_step_and_its_read_only_calls_are_not_strangers(self):
         with tempfile.TemporaryDirectory() as temporary:
             proc = self._proc(Path(temporary))
-            _process(proc, 100, ["/usr/bin/python3", "-m", "my_fedora_center.app"])
+            _process(proc, 100, ["/usr/bin/python3", "-m", "px_center.app"])
             _process(proc, 110, ["dnf5", "check-upgrade"], 100); _process(proc, 111, ["dnf5", "upgrade", "--assumeno"], 100)
             _process(proc, 120, ["pkexec", "dnf5", "upgrade", "--assumeyes"], 1); _process(proc, 121, ["dnf5", "upgrade", "--assumeyes"], 120)   # the app's recorded step, after a restart
             self.assertIsNone(O.find(proc, own={100, 120}, locks=(), run=_idle))
@@ -130,7 +130,7 @@ class FindTests(unittest.TestCase):
 
 class ChangeLockTests(unittest.TestCase):
     def test_no_change_starts_on_top_of_package_work_from_elsewhere(self):
-        from my_fedora_center.task_panel import ChangeLock
+        from px_center.task_panel import ChangeLock
         with tempfile.TemporaryDirectory() as temporary:
             running = [O.OutsideChange("dnf5", "updating packages", 61, None)]; asked = []
             lock = ChangeLock(Path(temporary), finder=lambda own: (asked.append(own), running[0] if running else None)[1])
@@ -147,7 +147,7 @@ class ChangeLockTests(unittest.TestCase):
 
 class WatchTests(unittest.TestCase):
     def test_listeners_hear_when_outside_work_starts_and_when_it_ends(self):
-        from my_fedora_center.task_panel import ChangeLock
+        from px_center.task_panel import ChangeLock
         with tempfile.TemporaryDirectory() as temporary:
             state = {"now": None}; heard = []
             lock = ChangeLock(Path(temporary), finder=lambda own: state["now"]); lock.WATCH_SECONDS = 0.05
@@ -194,7 +194,7 @@ class HoldBackTests(unittest.TestCase):
 
     def test_the_real_runners_do_not_start_a_read_that_would_wait(self):
         from unittest import mock
-        from my_fedora_center import maintenance, software_install, updates
+        from px_center import maintenance, software_install, updates
         with mock.patch.object(O, "lock_holder", return_value=4321), mock.patch("subprocess.run") as run, mock.patch("subprocess.Popen") as popen:
             for start in (lambda: maintenance._run(["dnf5", "--cacheonly", "-q", "repoquery", "--unneeded"]), lambda: software_install._run(["dnf5", "-q", "search", "vlc"]),
                           lambda: updates._run(["dnf5", "--cacheonly", "-q", "repoquery", "--upgrades"], None)):

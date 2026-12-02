@@ -3,8 +3,8 @@ from datetime import datetime
 from types import SimpleNamespace
 import unittest
 
-from my_fedora_center.network import InterfaceRate, NetworkInterface, NetworkSnapshot
-from my_fedora_center.network_view import NetworkView
+from px_center.network import InterfaceRate, NetworkInterface, NetworkSnapshot
+from px_center.network_view import NetworkView
 
 
 class FakeButton:

@@ -7,7 +7,7 @@ import stat
 from unittest.mock import patch
 import unittest
 
-from my_fedora_center.storage_cleanup import StorageCollector, format_bytes
+from px_center.storage_cleanup import StorageCollector, format_bytes
 
 
 class StorageCollectorTests(unittest.TestCase):
@@ -139,7 +139,7 @@ class StorageCollectorTests(unittest.TestCase):
             invalid = type(target)("../outside", target.device, target.inode, target.size_bytes)
             self.assertEqual(collector.delete_trash_targets((invalid,))[0].state, "skipped")
             fresh = collector.trash_targets(collector.review_trash())[0]
-            with patch("my_fedora_center.storage_cleanup.os.unlink", side_effect=PermissionError("denied")):
+            with patch("px_center.storage_cleanup.os.unlink", side_effect=PermissionError("denied")):
                 self.assertEqual(collector.delete_trash_targets((fresh,))[0].state, "failed")
 
     def test_empty_and_multiple_trash_selections_do_not_touch_unselected_files(self):
@@ -176,7 +176,7 @@ class ExploreBySizeTests(unittest.TestCase):
               "366 55 8:1 / /run/media/sam/META\\040Storage rw shared:678 - fuseblk /dev/sda1 rw\nbroken line\n")
 
     def test_where_a_folder_really_is(self):
-        from my_fedora_center.storage_cleanup import drive_kind, mount_of, parse_mounts
+        from px_center.storage_cleanup import drive_kind, mount_of, parse_mounts
         mounts = parse_mounts(self.MOUNTS)
         self.assertEqual(len(mounts), 5); self.assertIn(("/run/media/sam/META Storage", "fuseblk", "/dev/sda1"), mounts)
         self.assertEqual(mount_of(Path("/home/sam/Documents"), mounts)[0], "/home"); self.assertEqual(mount_of(Path("/homework"), mounts)[0], "/")
@@ -186,8 +186,8 @@ class ExploreBySizeTests(unittest.TestCase):
         self.assertEqual(drive_kind(Path("/home"), root, ()), "other")   # nothing known: never counted by guesswork
 
     def test_the_trail_and_real_folders_are_measured_one_level_at_a_time(self):
-        from my_fedora_center.storage_cleanup import StorageCollector
-        from my_fedora_center.storage_view import explore_title
+        from px_center.storage_cleanup import StorageCollector
+        from px_center.storage_view import explore_title
         self.assertEqual(explore_title(Path("/home/sam/Projects/site"), Path("/home/sam"), "Home folder"), "Home folder › Projects › site")
         self.assertEqual(explore_title(Path("/"), Path("/"), "Whole drive"), "Whole drive")
         with tempfile.TemporaryDirectory() as folder:

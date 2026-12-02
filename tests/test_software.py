@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from my_fedora_center.software import SoftwareCollector, SoftwareItem, filter_items, format_size, sort_items
+from px_center.software import SoftwareCollector, SoftwareItem, filter_items, format_size, sort_items
 
 ROOT = Path(__file__).resolve().parents[1]  # tests run from any folder
 
@@ -103,7 +103,7 @@ class SoftwareCollectorTests(unittest.TestCase):
         self.assertEqual(sort_items((items[0], dated), "date")[0].identifier, "dated")
 
     def test_software_view_keeps_application_icons_and_package_metadata_columns(self):
-        source = (ROOT / "my_fedora_center/software_view.py").read_text(encoding="utf-8")
+        source = (ROOT / "px_center/software_view.py").read_text(encoding="utf-8")
         self.assertIn("Gio.ThemedIcon.new", source)
         self.assertIn("def _application_factory", source)
         self.assertIn('"Architecture", "architecture"', source)

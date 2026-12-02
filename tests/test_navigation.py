@@ -1,5 +1,5 @@
 import unittest
-from my_fedora_center.navigation import NavigationState
+from px_center.navigation import NavigationState
 
 
 class NavigationTests(unittest.TestCase):

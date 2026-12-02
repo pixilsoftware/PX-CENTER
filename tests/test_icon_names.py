@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 ADWAITA_SYMBOLIC = Path("/usr/share/icons/Adwaita/symbolic")
-SOURCE_DIR = Path(__file__).resolve().parent.parent / "my_fedora_center"
+SOURCE_DIR = Path(__file__).resolve().parent.parent / "px_center"
 
 
 def symbolic_icon_names() -> set[str]:

@@ -1,7 +1,0 @@
-{
-  "uuid": "my-fedora-center@myfedoracenter.github.io",
-  "name": "My Fedora Center",
-  "description": "Live CPU, memory, network, battery, temperature and drive figures from My Fedora Center, in the top bar and as desktop widgets. Choose what shows in My Fedora Center → Settings. Reads local files only.",
-  "shell-version": ["50", "51"],
-  "version-name": "0.4.0"
-}

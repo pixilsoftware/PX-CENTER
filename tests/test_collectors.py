@@ -1,8 +1,8 @@
 import os
 import unittest
 
-from my_fedora_center.collectors import Metric, SystemCollector, _format_duration, _parse_cpu_totals
-from my_fedora_center.dashboard_insights import usage_percentage as _usage_percentage
+from px_center.collectors import Metric, SystemCollector, _format_duration, _parse_cpu_totals
+from px_center.dashboard_insights import usage_percentage as _usage_percentage
 
 
 class CollectorTests(unittest.TestCase):

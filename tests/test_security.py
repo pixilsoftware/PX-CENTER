@@ -16,7 +16,7 @@ def runner(answers, calls=None):
 
 class ReadingTests(unittest.TestCase):
     def test_accounts_are_people_only_and_administrators_are_marked(self):
-        from my_fedora_center.security import read_accounts
+        from px_center.security import read_accounts
         with tempfile.TemporaryDirectory() as folder:
             passwd, group = Path(folder) / "passwd", Path(folder) / "group"
             passwd.write_text("root:x:0:0:root:/root:/bin/bash\nsam:x:1000:1000:Sam Lee,,,:/home/sam:/bin/bash\nkid:x:1001:1001::/home/kid:/bin/bash\n"
@@ -28,7 +28,7 @@ class ReadingTests(unittest.TestCase):
             self.assertEqual(read_accounts(Path(folder) / "missing", group, "kid"), ())
 
     def test_the_firewall_is_read_and_its_absence_is_not_called_off(self):
-        from my_fedora_center.security import ATTENTION, GOOD, UNKNOWN, Firewall, firewall_check, read_firewall
+        from px_center.security import ATTENTION, GOOD, UNKNOWN, Firewall, firewall_check, read_firewall
         on = runner({("firewall-cmd", "--state"): (0, "running"), ("systemctl", "is-enabled"): (0, "enabled"), ("firewall-cmd", "--get-default-zone"): (0, "FedoraWorkstation"),
                      ("firewall-cmd", "--zone=FedoraWorkstation", "--list-services"): (0, "dhcpv6-client samba-client ssh"), ("firewall-cmd", "--zone=FedoraWorkstation", "--list-ports"): (0, "1025-65535/udp 1025-65535/tcp")})
         firewall = read_firewall(on)
@@ -44,7 +44,7 @@ class ReadingTests(unittest.TestCase):
         self.assertEqual(odd.zone, "")
 
     def test_a_service_inside_an_open_range_is_not_offered_as_a_choice(self):
-        from my_fedora_center.security import already_open, service_ports
+        from px_center.security import already_open, service_ports
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "ssh.xml").write_text('<service><short>SSH</short><port protocol="tcp" port="22"/></service>')
             (Path(folder) / "kdeconnect.xml").write_text('<service><port protocol="tcp" port="1714-1764"/><port protocol="udp" port="1714-1764"/></service>')
@@ -57,7 +57,7 @@ class ReadingTests(unittest.TestCase):
             self.assertFalse(already_open((), wide)); self.assertFalse(already_open(("22/tcp",), ()))
 
     def test_selinux_secure_boot_encryption_and_lock(self):
-        from my_fedora_center.security import screen_lock, secure_boot, selinux_mode, system_encrypted
+        from px_center.security import screen_lock, secure_boot, selinux_mode, system_encrypted
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder); enforce, config = root / "enforce", root / "config"
             self.assertIsNone(selinux_mode(enforce, config))   # a system without SELinux: nothing to report
@@ -76,7 +76,7 @@ class ReadingTests(unittest.TestCase):
         self.assertIsNone(screen_lock(runner({})))   # not GNOME: no claim either way
 
     def test_the_overview_judges_each_reading_in_plain_words(self):
-        from my_fedora_center.security import ATTENTION, GOOD, INFO, UNKNOWN, Account, Firewall, checks_from
+        from px_center.security import ATTENTION, GOOD, INFO, UNKNOWN, Account, Firewall, checks_from
         firewall = Firewall(True, True, True, "public", ("ssh",), ())
         accounts = (Account("sam", "Sam", True, True), Account("kid", "", False, False))
         checks = {check.key: check for check in checks_from(firewall, "Permissive", False, False, (False, 0), (3, "2026-11-17 at 16:47"), accounts)}
@@ -95,7 +95,7 @@ class ReadingTests(unittest.TestCase):
 
 class FirewallChangeTests(unittest.TestCase):
     def test_only_listed_connections_can_be_changed_and_the_commands_are_exact(self):
-        from my_fedora_center.security import OTHER_SERVICES, SERVICES, firewall_on_step, firewall_steps
+        from px_center.security import OTHER_SERVICES, SERVICES, firewall_on_step, firewall_steps
         allow = firewall_steps("FedoraWorkstation", "ssh", True)
         self.assertEqual([step.command for step in allow], [("firewall-cmd", "--permanent", "--zone=FedoraWorkstation", "--add-service=ssh"), ("firewall-cmd", "--reload")])
         self.assertTrue(allow[0].stop_on_failure)   # nothing is reloaded if the change itself was refused
@@ -106,7 +106,7 @@ class FirewallChangeTests(unittest.TestCase):
         self.assertEqual(firewall_on_step().command, ("pkexec", "systemctl", "enable", "--now", "firewalld.service"))
 
     def test_the_confirmation_says_what_changes(self):
-        from my_fedora_center.security_view import change_text
+        from px_center.security_view import change_text
         self.assertIn("log in to this computer from another one", change_text("ssh", True)); self.assertIn("until you block it again", change_text("ssh", True))
         self.assertIn("you will lose that connection", change_text("ssh", False)); self.assertNotIn("lose that connection", change_text("samba", False))
 

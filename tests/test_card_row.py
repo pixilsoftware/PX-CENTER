@@ -1,7 +1,7 @@
 """Cards side by side: how many columns a width gets, and that no line is left with a hole."""
 import unittest
 
-from my_fedora_center.design_system import card_columns, card_lines
+from px_center.design_system import card_columns, card_lines
 
 
 class CardColumnTests(unittest.TestCase):

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from my_fedora_center import power_access as P
+from px_center import power_access as P
 
 
 class PowerAccessTests(unittest.TestCase):

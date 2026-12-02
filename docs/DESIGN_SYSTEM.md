@@ -1,6 +1,6 @@
 # Design system
 
-The current reference for how My Fedora Center looks and how its numbers are shown. It
+The current reference for how PX-CENTER looks and how its numbers are shown. It
 replaces the earlier "Stage 1" notes, which described ring charts, a fixed 1080 px content
 width and card grids that are no longer used.
 
@@ -19,7 +19,7 @@ width and card grids that are no longer used.
 - **Cards.** `make_insight_card(title, meta)` gives every chart the same frame: a title, an optional
   right-aligned meta (scale, time window, source) and a caption underneath.
 
-## Charts (`my_fedora_center/charts.py`)
+## Charts (`px_center/charts.py`)
 
 All charts are native cairo drawings with an image accessibility role and a text description
 generated from their data, a hover tooltip, and theme-aware colours.
@@ -81,4 +81,4 @@ on any wallpaper.
 ## Icons
 
 Symbolic icons come from the Adwaita theme only; `tests/test_icon_names.py` fails if a name used in
-the code is missing from the installed theme. The app icon is `data/icons/io.github.myfedoracenter.Dashboard.svg`.
+the code is missing from the installed theme. The app icon is `data/icons/io.github.pixilsoftware.PXCenter.svg`.

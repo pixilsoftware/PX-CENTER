@@ -20,7 +20,7 @@ NETWORK_PAGE_MODULES = ("network_view", "network_view_helpers", "network_widgets
 
 def network_page_source() -> str:
     """The Network page is split across mixin modules; its contracts apply to all of them together."""
-    return "\n".join((ROOT / f"my_fedora_center/{name}.py").read_text(encoding="utf-8") for name in NETWORK_PAGE_MODULES)
+    return "\n".join((ROOT / f"px_center/{name}.py").read_text(encoding="utf-8") for name in NETWORK_PAGE_MODULES)
 
 
 class FakeTimer:
@@ -34,11 +34,11 @@ _application = None
 
 def make_window():
     global _application
-    from my_fedora_center import app as mfc
+    from px_center import app as mfc
     if _application is None:
         # NON_UNIQUE: if the real app is open, a unique test instance would become its remote
         # proxy, and GTK crashes when a window is added to a remote application.
-        _application = mfc.MyFedoraCenter(); _application.set_flags(Gio.ApplicationFlags.NON_UNIQUE); _application.register(None)
+        _application = mfc.PXCenter(); _application.set_flags(Gio.ApplicationFlags.NON_UNIQUE); _application.register(None)
     return mfc.MainWindow(_application)
 
 
@@ -80,7 +80,7 @@ class WindowLifecycleTests(unittest.TestCase):
         self.assertTrue({"dashboard", "performance", "hardware", "network"} <= {name for name, _active in self.calls})
 
     def test_every_sidebar_entry_opens_its_page_and_every_page_has_an_entry(self):
-        from my_fedora_center.app import NAVIGATION_GROUPS
+        from px_center.app import NAVIGATION_GROUPS
         sidebar = [name for _group, entries in NAVIGATION_GROUPS for name, _icon in entries]
         pages = [name for name, _title, _child in self.window._pages]
         self.assertEqual(sorted(sidebar), sorted(pages))
@@ -143,11 +143,11 @@ class LiveSamplingTests(unittest.TestCase):
         self.assertGreaterEqual(timer.stopped, 1)
 
     def test_live_pages_sample_at_their_documented_rates_and_stop(self):
-        from my_fedora_center.apps_view import AppsView
-        from my_fedora_center.dashboard_view import DashboardView
-        from my_fedora_center.hardware_view import HardwareView
-        from my_fedora_center.network_view import NetworkView
-        from my_fedora_center.resources_view import ResourcesView
+        from px_center.apps_view import AppsView
+        from px_center.dashboard_view import DashboardView
+        from px_center.hardware_view import HardwareView
+        from px_center.network_view import NetworkView
+        from px_center.resources_view import ResourcesView
         for view, method, seconds in ((DashboardView(), "set_monitoring", 2), (ResourcesView(), "set_monitoring", 1),
                                       (AppsView(), "set_monitoring", 2), (HardwareView(), "set_active", 10), (NetworkView(), "set_active", 3)):
             with self.subTest(view=type(view).__name__):
@@ -157,9 +157,9 @@ class LiveSamplingTests(unittest.TestCase):
                 self.check_interval(view, method, seconds)
 
     def test_manual_pages_do_nothing_until_asked(self):
-        from my_fedora_center.diagnostics_view import DiagnosticsView
-        from my_fedora_center.startup_view import StartupView
-        from my_fedora_center.updates_view import UpdatesView
+        from px_center.diagnostics_view import DiagnosticsView
+        from px_center.startup_view import StartupView
+        from px_center.updates_view import UpdatesView
         updates = UpdatesView(); diagnostics = DiagnosticsView(); started = []
         updates._collector.check = lambda *args: started.append("updates")
         diagnostics._collector.scan = lambda *args: started.append("journal")
@@ -198,7 +198,7 @@ class UserFacingContractTests(unittest.TestCase):
 
     def test_honesty_privacy_and_safety_wording_stays(self):
         for module, phrases in self.CONTRACTS.items():
-            source = (ROOT / "my_fedora_center" / module).read_text(encoding="utf-8")
+            source = (ROOT / "px_center" / module).read_text(encoding="utf-8")
             for phrase in phrases:
                 with self.subTest(module=module, phrase=phrase):
                     self.assertIn(phrase, source)
@@ -213,7 +213,7 @@ class UserFacingContractTests(unittest.TestCase):
 # These tests are about the pages themselves. Package work that happens to be running on the computer the tests run on
 # (someone updating in a terminal) must not decide whether they pass, so nothing is looked for outside.
 def setUpModule():
-    from my_fedora_center import outside_changes, task_panel
+    from px_center import outside_changes, task_panel
     global _real_find, _real_holder
     _real_find = outside_changes.find; _real_holder = outside_changes.lock_holder
     outside_changes.find = lambda *_args, **_kwargs: None; outside_changes.lock_holder = lambda *_args, **_kwargs: None
@@ -221,7 +221,7 @@ def setUpModule():
 
 
 def tearDownModule():
-    from my_fedora_center import outside_changes
+    from px_center import outside_changes
     outside_changes.find = _real_find; outside_changes.lock_holder = _real_holder
 
 

@@ -16,11 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]  # tests run from any folder
 class DashboardTests(unittest.TestCase):
     def setUp(self):
         Adw.init()
-        from my_fedora_center.dashboard_view import DashboardView
+        from px_center.dashboard_view import DashboardView
         self.view = DashboardView()
 
     def test_tiles_and_cards_use_the_shared_charts(self):
-        from my_fedora_center.charts import ColumnChart, MeterList, RingGauge, SegmentedBar, Sparkline, TimeSeriesChart
+        from px_center.charts import ColumnChart, MeterList, RingGauge, SegmentedBar, Sparkline, TimeSeriesChart
         self.assertEqual(list(self.view.tiles), ["cpu", "memory", "storage", "battery", "network"])
         for ring in (self.view.cpu_ring, self.view.memory_ring, self.view.drive_meter, self.view.battery_meter): self.assertIsInstance(ring, RingGauge)   # a percentage is a ring
         self.assertIsInstance(self.view.network_spark, Sparkline)                                                                                      # a rate is a trend
@@ -29,7 +29,7 @@ class DashboardTests(unittest.TestCase):
             self.assertIsInstance(chart, kind)
 
     def test_every_quick_look_row_opens_an_existing_page(self):
-        from my_fedora_center.app import NAVIGATION_GROUPS
+        from px_center.app import NAVIGATION_GROUPS
         pages = {name for _group, entries in NAVIGATION_GROUPS for name, _icon in entries}
         opened = []; self.view.navigate = opened.append
         for row in self.view.quick_rows.values():
@@ -40,12 +40,12 @@ class DashboardTests(unittest.TestCase):
 class DashboardStructureTests(unittest.TestCase):
     def test_manual_checks_are_never_started_from_the_dashboard(self):
         # Architectural guard: the Dashboard may only read results the user produced on those pages.
-        source = (ROOT / "my_fedora_center/dashboard_view.py").read_text(encoding="utf-8")
+        source = (ROOT / "px_center/dashboard_view.py").read_text(encoding="utf-8")
         for collector in ("UpdateCollector", "JournalCollector", "StartupCollector"):
             self.assertNotIn(collector, source)
 
     def test_wifi_usage_is_read_only_when_tracking_already_created_its_store(self):
-        from my_fedora_center.dashboard_view import DashboardView
+        from px_center.dashboard_view import DashboardView
         with tempfile.TemporaryDirectory() as directory:
             previous = os.environ.get("XDG_STATE_HOME"); os.environ["XDG_STATE_HOME"] = directory
             try:
@@ -60,7 +60,7 @@ class DashboardStructureTests(unittest.TestCase):
 # These tests are about the pages themselves. Package work that happens to be running on the computer the tests run on
 # (someone updating in a terminal) must not decide whether they pass, so nothing is looked for outside.
 def setUpModule():
-    from my_fedora_center import outside_changes, task_panel
+    from px_center import outside_changes, task_panel
     global _real_find, _real_holder
     _real_find = outside_changes.find; _real_holder = outside_changes.lock_holder
     outside_changes.find = lambda *_args, **_kwargs: None; outside_changes.lock_holder = lambda *_args, **_kwargs: None
@@ -68,7 +68,7 @@ def setUpModule():
 
 
 def tearDownModule():
-    from my_fedora_center import outside_changes
+    from px_center import outside_changes
     outside_changes.find = _real_find; outside_changes.lock_holder = _real_holder
 
 

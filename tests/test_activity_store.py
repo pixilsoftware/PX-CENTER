@@ -4,7 +4,7 @@ import stat
 import tempfile
 import unittest
 
-from my_fedora_center.activity_store import ActivityStore
+from px_center.activity_store import ActivityStore
 
 
 class ActivityStoreTests(unittest.TestCase):

@@ -3,7 +3,7 @@ import tempfile
 import threading
 import unittest
 
-from my_fedora_center.startup_apps import StartupCollector
+from px_center.startup_apps import StartupCollector
 
 
 def desktop(name: str, extra: str = "") -> str:
@@ -59,7 +59,7 @@ class StartupAppTests(unittest.TestCase):
 
 class DescribedTests(unittest.TestCase):
     def test_a_description_without_a_full_stop_does_not_run_into_the_next_sentence(self):
-        from my_fedora_center.startup_apps_view import described
+        from px_center.startup_apps_view import described
         self.assertEqual(described("Event and task notifications", "Starts when you log in."), "Event and task notifications. Starts when you log in.")
         self.assertEqual(described("Keeps files in step.", "Starts when you log in."), "Keeps files in step. Starts when you log in.")
         self.assertEqual(described(None, "Starts when you log in."), "No description available. Starts when you log in.")

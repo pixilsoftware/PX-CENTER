@@ -1,6 +1,6 @@
 import unittest
 
-from my_fedora_center.design_system import normalized_percentage, percentage_of
+from px_center.design_system import normalized_percentage, percentage_of
 
 
 class DesignSystemTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class DesignSystemTests(unittest.TestCase):
         self.assertEqual(normalized_percentage(100), 100.0)
 
     def test_unidentified_or_zero_thermal_values_remain_displayable(self):
-        from my_fedora_center.hardware_view import HardwareView
+        from px_center.hardware_view import HardwareView
         self.assertEqual(HardwareView._sensor_label("x86_pkg_temp"), "CPU package sensor (x86_pkg_temp)")
         self.assertEqual(HardwareView._sensor_label("BOD4"), "Unidentified sensor (BOD4)")
         self.assertEqual(HardwareView._sensor_label("B0D4"), "Processor thermal device (B0D4)")
@@ -34,7 +34,7 @@ class DesignSystemTests(unittest.TestCase):
         gi.require_version("Gtk", "4.0")
         from gi.repository import Gtk
         if not Gtk.init_check(): self.skipTest("no display available for GTK widgets")
-        from my_fedora_center.design_system import make_control_flow
+        from px_center.design_system import make_control_flow
         flow = make_control_flow(max_children=3)
         self.assertEqual(flow.get_selection_mode(), Gtk.SelectionMode.NONE)
         self.assertEqual((flow.get_min_children_per_line(), flow.get_max_children_per_line()), (1, 3))

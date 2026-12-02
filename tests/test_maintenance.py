@@ -2,7 +2,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from my_fedora_center.maintenance import (SEP, protected_name, SoftwareSources, codec_steps, flathub_steps, journal_cleanup, kernel_cleanup, latest_release, parse_firmware,
+from px_center.maintenance import (SEP, protected_name, SoftwareSources, codec_steps, flathub_steps, journal_cleanup, kernel_cleanup, latest_release, parse_firmware,
                                           parse_repositories, parse_unused, plain_text, removal_preview, repository_step, rpmfusion_step, unneeded_cleanup)
 
 
@@ -134,7 +134,7 @@ class PowerTests(unittest.TestCase):
 
     def test_blocks_only_on_battery_below_the_minimum(self):
         import tempfile
-        from my_fedora_center.maintenance import power_problem
+        from px_center.maintenance import power_problem
         with tempfile.TemporaryDirectory() as folder:
             self.assertEqual(power_problem(Path(folder)), "")  # a desktop: no battery at all
             self.supply(folder, "AC", type="Mains", online="0"); self.supply(folder, "BAT0", type="Battery", capacity="30")
@@ -161,7 +161,7 @@ class UndoChangeTests(unittest.TestCase):
         return run
 
     def test_a_small_change_is_previewed_exactly_and_never_run_by_the_preview(self):
-        from my_fedora_center.maintenance import undo_preview, undo_step, undo_summary
+        from px_center.maintenance import undo_preview, undo_step, undo_summary
         calls = []
         preview = undo_preview(44, self.run_text(self.SMALL, calls))
         self.assertEqual(calls, [["dnf5", "history", "undo", "44", "--assumeno"]])   # answered "no": nothing changes while looking
@@ -175,7 +175,7 @@ class UndoChangeTests(unittest.TestCase):
         self.assertEqual(len(calls), 1)   # an odd number never reaches dnf
 
     def test_changes_that_cannot_or_must_not_be_undone_are_refused_in_plain_words(self):
-        from my_fedora_center.maintenance import undo_preview
+        from px_center.maintenance import undo_preview
         gone = "Repositories loaded.\nFailed to resolve the transaction:\nCannot perform Install action, no match for: libdnf5-5.4.6.0-1.fc44.x86_64.\n"
         self.assertIn("no longer offer", undo_preview(47, self.run_text(gone)).problem)
         table = lambda rows, summary: "Package Arch Version Repository Size\n" + rows + "\nTransaction Summary:\n" + summary + "\nOperation aborted by the user.\n"
@@ -198,7 +198,7 @@ class UndoChangeTests(unittest.TestCase):
         self.assertEqual(undo_preview(11, self.run_text(fine)).actions, (("Install again", "nano", "8.3-1.fc44"), ("Go back to", "htop", "3.3.0-1.fc44")))
 
     def test_history_rows_carry_the_number_undo_needs(self):
-        from my_fedora_center.update_installer import parse_history
+        from px_center.update_installer import parse_history
         entries = parse_history('[{"id": 46, "command_line": "/usr/sbin/dnf5 remove --assumeyes nano", "start_time": 1794866596, "status": "Ok", "altered_count": 1},'
                                 ' {"command_line": "dnf5 install x", "start_time": 1794866500, "status": "Ok"}]')
         self.assertEqual([(entry.id, entry.summary) for entry in entries], [(46, "Removed nano"), (0, "Installed x")])
@@ -234,7 +234,7 @@ class InstallSoftwareTests(unittest.TestCase):
                  ("gnome-calculator", "Calculator", "Perform calculations", "Utility"), ("krita", "Krita", "Digital Painting, Creative Freedom", "Graphics photo editor paint"))
 
     def test_only_real_matches_are_listed_and_the_same_app_once(self):
-        from my_fedora_center.software_install import flatpak_remotes, relevance, search
+        from px_center.software_install import flatpak_remotes, relevance, search
         self.assertEqual(flatpak_remotes(self.runner()), {"fedora": "system", "flathub": "system"})   # set up for the whole computer wins over the per-user copy
         result = search(" vlc ", self.runner(), self.CATALOGUE, ())
         self.assertEqual([(item.kind, item.id) for item in result.candidates], [("flatpak", "org.videolan.VLC")])   # plug-ins, the SDK and a remote that is not set up are left out;
@@ -251,7 +251,7 @@ class InstallSoftwareTests(unittest.TestCase):
 
     def test_fedora_apps_come_from_the_catalogue_and_a_tool_only_by_its_exact_name(self):
         import subprocess
-        from my_fedora_center.software_install import one_of_each, search, Candidate
+        from px_center.software_install import one_of_each, search, Candidate
         def run(arguments):
             text = {("rpm", "-qa"): "gnome-calculator\n", ("dnf5", "-q"): " git.x86_64\tFast Version Control System\n git-gui.noarch\tGit GUI tool\n libgit2.x86_64\tC library\n"}.get(tuple(arguments[:2]), "")
             return subprocess.CompletedProcess(arguments, 0, text, "")
@@ -269,7 +269,7 @@ class InstallSoftwareTests(unittest.TestCase):
 
     def test_a_search_by_what_an_app_does_uses_the_subjects_only_when_no_name_fits(self):
         import subprocess
-        from my_fedora_center.software_install import SUBJECT, relevance, search
+        from px_center.software_install import SUBJECT, relevance, search
         quiet = lambda arguments: subprocess.CompletedProcess(arguments, 0, "flathub\tsystem\n" if arguments[:2] == ["flatpak", "remotes"] else "", "")
         flat = (("org.gimp.GIMP", "GNU Image Manipulation Program", "High-end image creation", "photo editor Graphics", "flathub"), ("org.x.Viewer", "Photo Editor Lite", "Edit photos", "", "flathub"))
         self.assertEqual(relevance("photo editor", "Krita", "Digital Painting", "krita", "Graphics photo editor paint"), SUBJECT)
@@ -283,7 +283,7 @@ class InstallSoftwareTests(unittest.TestCase):
     def test_the_catalogue_file_is_read_for_apps_only(self):
         import gzip, os, tempfile
         from pathlib import Path
-        from my_fedora_center import software_install
+        from px_center import software_install
         with tempfile.TemporaryDirectory() as folder:
             xml = ('<?xml version="1.0"?><components><component type="desktop"><id>a.desktop</id><pkgname>gimp</pkgname><name>GNU Image Manipulation Program</name>'
                    '<name xml:lang="ar">ignored</name><summary>Create images</summary><keywords><keyword>photo editor</keyword></keywords><categories><category>Graphics</category></categories></component><component type="addon"><pkgname>gimp-plugin</pkgname><name>Plugin</name></component>'
@@ -302,7 +302,7 @@ class InstallSoftwareTests(unittest.TestCase):
 
     def test_a_program_that_is_not_made_for_linux_gets_what_does_similar_work(self):
         import subprocess
-        from my_fedora_center.software_install import not_for_linux, search
+        from px_center.software_install import not_for_linux, search
         self.assertEqual(not_for_linux("Adobe  Photoshop"), ("Adobe Photoshop", ("GIMP", "Krita"))); self.assertEqual(not_for_linux("ms word")[0], "Microsoft Office")
         self.assertIsNone(not_for_linux("gimp")); self.assertIsNone(not_for_linux("wordpress")); self.assertIsNone(not_for_linux("premier league"))   # only the whole name counts
         def run(arguments):
@@ -319,7 +319,7 @@ class InstallSoftwareTests(unittest.TestCase):
         self.assertEqual(empty.candidates, ()); self.assertIn("were not found", empty.note)
 
     def test_install_is_previewed_exactly_and_refused_when_it_costs_something(self):
-        from my_fedora_center.software_install import Candidate, install_preview, install_step, rpm_install_preview
+        from px_center.software_install import Candidate, install_preview, install_step, rpm_install_preview
         calls = []
         preview = rpm_install_preview("htop", self.runner(calls))
         self.assertEqual(calls, [["dnf5", "install", "--assumeno", "htop"]])   # answered "no": looking changes nothing
@@ -364,7 +364,7 @@ class CodecPreviewTests(unittest.TestCase):
                     "After this operation, 6 MiB extra will be used (install 46 MiB, remove 40 MiB).\nOperation aborted by the user.\n")
 
     def preview(self, text):
-        from my_fedora_center.maintenance import codec_preview
+        from px_center.maintenance import codec_preview
         seen = []
         def run(arguments): seen.append(arguments); return subprocess.CompletedProcess(arguments, 1, text, "")
         result = codec_preview(self.SOURCES, run); self.command = seen[0]
@@ -402,7 +402,7 @@ class CodecPreviewTests(unittest.TestCase):
         self.assertIn("could not be read", self.preview("something nobody expected").problem)
 
     def test_nothing_to_do_conflicts_and_no_network_are_said_plainly(self):
-        from my_fedora_center.maintenance import codec_preview
+        from px_center.maintenance import codec_preview
         self.assertTrue(self.preview(self.HEAD + "Nothing to do.\n").nothing)
         self.assertIn("conflict", self.preview(self.HEAD + "Failed to resolve the transaction:\nProblem: conflicting requests\n").problem)
         self.assertIn("RPM Fusion is on", self.preview("No match for argument: ffmpeg\n").problem)
@@ -411,7 +411,7 @@ class CodecPreviewTests(unittest.TestCase):
         self.assertIn("not available", codec_preview(self.SOURCES, missing).problem)
 
     def test_sections_that_are_not_packages_are_not_counted_as_packages(self):
-        from my_fedora_center.update_installer import parse_transaction
+        from px_center.update_installer import parse_transaction
         text = "Installing:\n one x86_64 0:1-1 fedora 1 KiB\nUpgrading groups:\n Sound and Video tools here                 \nTransaction Summary:\n Installing: 1 package\n"
         self.assertEqual(parse_transaction(text), [("Installing", "one", "1-1")])
 
@@ -419,7 +419,7 @@ class CodecPreviewTests(unittest.TestCase):
 class KeywordSearchTests(unittest.TestCase):
     """An app is found by the name its maker says it is for, even when its own name and description never say it."""
     def test_a_makers_exact_keyword_counts_but_a_broad_category_or_part_of_a_keyword_does_not(self):
-        from my_fedora_center.software_install import KEYWORD, KEYWORDS_END, SUBJECT, relevance
+        from px_center.software_install import KEYWORD, KEYWORDS_END, SUBJECT, relevance
         zapzap = ("ZapZap", "Desktop client for web messaging", "com.rtosta.zapzap", "WhatsApp Chat ZapZap" + KEYWORDS_END + "Chat InstantMessaging Network")
         self.assertEqual(relevance("whatsapp", *zapzap), KEYWORD); self.assertEqual(relevance("WhatsApp client", *zapzap), KEYWORD)   # one word from a keyword, one from the description
         self.assertEqual(relevance("what", *zapzap), SUBJECT)             # only part of a keyword: the weak, last-resort fit

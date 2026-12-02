@@ -1,7 +1,7 @@
 import unittest
 
-from my_fedora_center.dashboard_insights import card_placements, tile_placements
-from my_fedora_center.settings import CHOICES
+from px_center.dashboard_insights import card_placements, tile_placements
+from px_center.settings import CHOICES
 
 
 def covered(placements):

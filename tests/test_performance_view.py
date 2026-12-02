@@ -7,8 +7,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk
 
-from my_fedora_center.app_processes import AppGroup, ProcessReading
-from my_fedora_center.resources import CpuReading, DiskReading, GpuReading, InterfaceReading, MemoryReading, ResourceSnapshot
+from px_center.app_processes import AppGroup, ProcessReading
+from px_center.resources import CpuReading, DiskReading, GpuReading, InterfaceReading, MemoryReading, ResourceSnapshot
 
 GB = 1024 ** 3
 
@@ -33,7 +33,7 @@ class PerformancePageTests(unittest.TestCase):
         Adw.init()
 
     def test_only_the_visible_tab_samples_and_only_while_open(self):
-        from my_fedora_center.performance_view import PerformanceView
+        from px_center.performance_view import PerformanceView
         view = PerformanceView(); calls = []
         view.resources.set_monitoring = lambda active: calls.append(("resources", active))
         view.apps.set_monitoring = lambda active: calls.append(("apps", active))
@@ -45,7 +45,7 @@ class PerformancePageTests(unittest.TestCase):
         self.assertEqual(calls[-2:], [("resources", False), ("apps", False)])
 
     def test_resources_lists_each_device_and_labels_missing_gpu_utilization(self):
-        from my_fedora_center.resources_view import ResourcesView
+        from px_center.resources_view import ResourcesView
         view = ResourcesView()
         view._apply(snapshot(), None)
         self.assertEqual(list(view.devices), ["cpu", "memory", "disk:nvme0n1", "net:wlp2s0", "net:enp0s31f6", "gpu:card1"])
@@ -59,7 +59,7 @@ class PerformancePageTests(unittest.TestCase):
         self.assertIsNone(view.chart.maximum)  # rates scale to the data, not to 100%
 
     def test_apps_keep_expansion_and_order_between_samples(self):
-        from my_fedora_center.apps_view import AppsView
+        from px_center.apps_view import AppsView
         view = AppsView()
         brave = AppGroup("brave-browser", "Brave", [process(10, "brave", 5.0, app="brave-browser"), process(11, "brave", 1.0, app="brave-browser")])
         view._show([*brave.processes, process(20, "cupsd", 0.5)], [brave], [process(20, "cupsd", 0.5)])

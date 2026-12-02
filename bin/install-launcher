@@ -4,7 +4,7 @@ set -euo pipefail
 
 project_dir="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)"
 applications_dir="${XDG_DATA_HOME:-"$HOME/.local/share"}/applications"
-app_id="io.github.myfedoracenter.Dashboard"
+app_id="io.github.pixilsoftware.PXCenter"
 launcher="$applications_dir/$app_id.desktop"
 icon_source="$project_dir/data/icons/$app_id.svg"
 icon_dir="${XDG_DATA_HOME:-"$HOME/.local/share"}/icons/hicolor/scalable/apps"
@@ -18,9 +18,9 @@ case "${1:-install}" in
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=My Fedora Center
+Name=PX-CENTER
 Comment=See what needs attention on your computer, with live performance, storage, network and app controls
-Exec="$project_dir/bin/my-fedora-center"
+Exec="$project_dir/bin/px-center"
 Icon=$app_id
 Terminal=false
 Categories=GTK;GNOME;System;Monitor;
@@ -30,7 +30,7 @@ Actions=mini;
 
 [Desktop Action mini]
 Name=Mini View
-Exec="$project_dir/bin/my-fedora-center" --mini
+Exec="$project_dir/bin/px-center" --mini
 EOF
         printf 'Installed launcher: %s\n' "$launcher"
         printf 'Installed icon: %s\n' "$icon"

@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from my_fedora_center import problem_report
+from px_center import problem_report
 
 
 class ErrorLogTests(unittest.TestCase):
@@ -70,7 +70,7 @@ class BundleTests(unittest.TestCase):
         self.assertIn("Window size: 1190 × 778", text); self.assertIn("Dashboard: 1.5 s", text); self.assertIn("Security: 12.0 s · still loading after 12 s", text)
 
     def test_the_suggested_name_carries_the_time_so_two_reports_do_not_collide(self):
-        self.assertEqual(problem_report.suggested_name(datetime(2026, 11, 23, 9, 5)), "my-fedora-center-problem-report-2026-11-23-0905.zip")
+        self.assertEqual(problem_report.suggested_name(datetime(2026, 11, 23, 9, 5)), "px-center-problem-report-2026-11-23-0905.zip")
 
 
 class ReadyTests(unittest.TestCase):

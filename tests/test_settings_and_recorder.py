@@ -6,9 +6,9 @@ import subprocess
 import tempfile
 import unittest
 
-from my_fedora_center import activity_recorder
-from my_fedora_center.activity_recorder import SERVICE_NAME, ActivityServiceManager, AlertState, alerts_due, health_alerts_due, unit_text
-from my_fedora_center.settings import Settings, load_settings, save_settings, update_settings
+from px_center import activity_recorder
+from px_center.activity_recorder import SERVICE_NAME, ActivityServiceManager, AlertState, alerts_due, health_alerts_due, unit_text
+from px_center.settings import Settings, load_settings, save_settings, update_settings
 
 
 class SettingsTests(unittest.TestCase):
@@ -128,8 +128,8 @@ class RecorderRobustnessTests(unittest.TestCase):
             self.assertEqual(activity_recorder.load_alert_state(path), AlertState())
 
     def test_units_use_python3_and_give_up_after_repeated_failures(self):
-        text = unit_text("x", Path("/usr/share/my-fedora-center"), "my_fedora_center.activity_recorder", 30)
-        self.assertIn("ExecStart=/usr/bin/python3 -m my_fedora_center.activity_recorder", text)
+        text = unit_text("x", Path("/usr/share/px-center"), "px_center.activity_recorder", 30)
+        self.assertIn("ExecStart=/usr/bin/python3 -m px_center.activity_recorder", text)
         self.assertIn("StartLimitBurst=3", text); self.assertIn("StartLimitIntervalSec=10min", text)
 
 
@@ -142,7 +142,7 @@ class RecorderServiceTests(unittest.TestCase):
             manager = ActivityServiceManager(Path("/project"), Path(directory), runner)
             self.assertTrue(manager.enable())
             unit = manager.unit_path.read_text()
-            self.assertIn("-m my_fedora_center.activity_recorder", unit)
+            self.assertIn("-m px_center.activity_recorder", unit)
             self.assertIn("WorkingDirectory=/project", unit)
             self.assertEqual(stat.S_IMODE(manager.unit_path.stat().st_mode), 0o600)
             self.assertEqual(calls[-1], ["systemctl", "--user", "enable", "--now", SERVICE_NAME])

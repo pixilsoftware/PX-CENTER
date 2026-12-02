@@ -1,7 +1,7 @@
 import subprocess
 import unittest
 
-from my_fedora_center.startup_check import StartupCollector
+from px_center.startup_check import StartupCollector
 
 
 TIME = "Startup finished in 1.0s (firmware) + 2.0s (loader) + 3.0s (kernel) + 4.0s (userspace) = 10.0s graphical.target\n"

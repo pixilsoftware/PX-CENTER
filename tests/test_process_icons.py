@@ -1,6 +1,6 @@
 import unittest
 
-from my_fedora_center.process_icons import ProcessIconResolver, fallback_icon_name
+from px_center.process_icons import ProcessIconResolver, fallback_icon_name
 
 
 class FakeAppInfo:

@@ -8,8 +8,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
-from my_fedora_center.app_control import Controller, target_for_app, target_for_process
-from my_fedora_center.app_processes import AppGroup, ProcessReading
+from px_center.app_control import Controller, target_for_app, target_for_process
+from px_center.app_processes import AppGroup, ProcessReading
 
 SHELL = "/user.slice/user-1000.slice/user@1000.service/session.slice/org.gnome.Shell@user.service"
 SCOPE = "/user.slice/user-1000.slice/user@1000.service/app.slice/app-gnome-demo-1.scope"
@@ -36,7 +36,7 @@ def settle(seconds=1.0):
 class ControlsViewTests(unittest.TestCase):
     def setUp(self):
         Adw.init()
-        from my_fedora_center.app_controls_view import ControlsBox
+        from px_center.app_controls_view import ControlsBox
         self.controller = FakeController(); self.messages = []
         self.box = ControlsBox(self.controller, self.messages.append, lambda: None)
 

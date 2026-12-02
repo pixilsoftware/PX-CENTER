@@ -1,0 +1,7 @@
+{
+  "uuid": "px-center@pixilsoftware.github.io",
+  "name": "PX-CENTER",
+  "description": "Live CPU, memory, network, battery, temperature and drive figures from PX-CENTER, in the top bar and as desktop widgets. Choose what shows in PX-CENTER → Settings. Reads local files only.",
+  "shell-version": ["50", "51"],
+  "version-name": "0.5.0"
+}

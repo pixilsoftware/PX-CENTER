@@ -1,18 +1,18 @@
 from datetime import date, datetime, timedelta
 import unittest
 
-from my_fedora_center.collectors import Metric
-from my_fedora_center.dashboard_insights import (
+from px_center.collectors import Metric
+from px_center.dashboard_insights import (
     ActivityHistory, Sample, activity_caption, history_caption, ranked_sensor_rows, split_on_gaps, journal_breakdown, journal_caption, load_caption, attention_items, daily_series, journal_summary, memory_breakdown,
     memory_caption, process_caption, startup_summary, temperature_caption, updates_summary, usage_percentage, wifi_caption,
 )
-from my_fedora_center.performance import ProcessUse
-from my_fedora_center.diagnostics import JournalEvent, JournalScan, JournalSource
-from my_fedora_center.hardware import BatteryInfo
-from my_fedora_center.network_usage import BudgetUsage, UsageAmounts
-from my_fedora_center.startup_check import StartupResult
-from my_fedora_center.storage_cleanup import StorageSpace
-from my_fedora_center.updates import UpdateCheck, UpdateItem, UpdateSourceResult
+from px_center.performance import ProcessUse
+from px_center.diagnostics import JournalEvent, JournalScan, JournalSource
+from px_center.hardware import BatteryInfo
+from px_center.network_usage import BudgetUsage, UsageAmounts
+from px_center.startup_check import StartupResult
+from px_center.storage_cleanup import StorageSpace
+from px_center.updates import UpdateCheck, UpdateItem, UpdateSourceResult
 
 GB = 1024 ** 3
 
@@ -56,7 +56,7 @@ class AttentionRuleTests(unittest.TestCase):
         self.assertEqual(attention_items(budget=budget(12, 15))[0].title, "Data allowance nearly used")
 
     def test_user_thresholds_replace_the_defaults(self):
-        from my_fedora_center.settings import Settings
+        from px_center.settings import Settings
         self.assertEqual(attention_items(storage(85)), ())
         self.assertEqual(len(attention_items(storage(85), settings=Settings(storage_attention_percent=80))), 1)
         self.assertEqual(len(attention_items(batteries=(battery(60),), settings=Settings(battery_health_attention_percent=70))), 1)
@@ -186,7 +186,7 @@ class SensorRowTests(unittest.TestCase):
 
 class HistoryCaptionTests(unittest.TestCase):
     def test_caption_states_how_much_was_recorded(self):
-        from my_fedora_center.activity_store import MinuteActivity
+        from px_center.activity_store import MinuteActivity
         minutes = [MinuteActivity(datetime(2026, 11, 15, 18, 0) + timedelta(minutes=index), 10.0, 50.0 if index == 5 else 20.0, 40.0, 30) for index in range(90)]
         caption = history_caption(minutes, 24)
         self.assertTrue(caption.startswith("1.5 of the last 24 hours were recorded."))
@@ -198,7 +198,7 @@ class NewAttentionTests(unittest.TestCase):
     def test_drive_health_and_important_security_updates_need_attention(self):
         from datetime import datetime
         from types import SimpleNamespace
-        from my_fedora_center.dashboard_insights import attention_items
+        from px_center.dashboard_insights import attention_items
         drives = SimpleNamespace(drives=(SimpleNamespace(model="SSD", status="Caution", reasons=("3 media errors were recorded",)),
                                          SimpleNamespace(model="USB", status="Unknown", reasons=())))
         item = lambda name, kind, severity: UpdateItem(name, "1", "2", "updates", kind=kind, severity=severity, advisory="FEDORA-1")

@@ -4,10 +4,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from my_fedora_center.dashboard_insights import HOT_MARGIN, attention_items, hot_parts, part_temperature_caption, part_temperatures
-from my_fedora_center.hardware import HardwareCollector, gpu_model_name
-from my_fedora_center.sensors import Device, Reading
-from my_fedora_center.text import noun, plural
+from px_center.dashboard_insights import HOT_MARGIN, attention_items, hot_parts, part_temperature_caption, part_temperatures
+from px_center.hardware import HardwareCollector, gpu_model_name
+from px_center.sensors import Device, Reading
+from px_center.text import noun, plural
 
 
 def write(root: Path, relative: str, text: str) -> None:
@@ -75,22 +75,22 @@ class WordingTests(unittest.TestCase):
 
     def test_no_user_facing_text_uses_bracketed_plurals(self):
         """"update(s)" and "entry(ies)" are never shown: every count picks its noun."""
-        for path in sorted((Path(__file__).resolve().parents[1] / "my_fedora_center").glob("*.py")):
+        for path in sorted((Path(__file__).resolve().parents[1] / "px_center").glob("*.py")):
             source = path.read_text(encoding="utf-8")
             for bad in ("(s) ", "(s).", "(s),", "(ies)"):
                 if path.name == "text.py": continue
                 with self.subTest(module=path.name, text=bad): self.assertNotIn(bad, source)
 
     def test_startup_time_gets_a_verdict_and_tasks_are_named_for_what_they_do(self):
-        from my_fedora_center.maintenance_view import running_title
-        from my_fedora_center.startup_view import startup_verdict
+        from px_center.maintenance_view import running_title
+        from px_center.startup_view import startup_verdict
         self.assertIn("fast", startup_verdict(12.0)); self.assertIn("typical", startup_verdict(30.0)); self.assertIn("slower than most", startup_verdict(49.0))
         self.assertEqual(running_title("Remove older kernels"), "Removing older kernels")
         self.assertEqual(running_title("Delete old system logs"), "Deleting old system logs")
         self.assertEqual(running_title("Add Flathub"), "Adding Flathub")
 
     def test_only_web_links_from_repository_metadata_are_offered(self):
-        from my_fedora_center.updates_view import web_address
+        from px_center.updates_view import web_address
         self.assertTrue(web_address("https://example.org/project")); self.assertTrue(web_address("http://example.org"))
         for bad in (None, "", "file:///etc/passwd", "javascript:alert(1)", "smb://server/share"):
             self.assertFalse(web_address(bad), bad)
@@ -98,7 +98,7 @@ class WordingTests(unittest.TestCase):
 
 class BatteryAndMemoryChartTests(unittest.TestCase):
     def test_battery_bar_splits_the_design_capacity_three_ways(self):
-        from my_fedora_center.hardware_view import battery_parts
+        from px_center.hardware_view import battery_parts
         parts = battery_parts(4330000, 1561000, 95)
         self.assertEqual([name for name, _value, _role in parts], ["Charged now", "Room left to charge", "Lost to wear"])
         self.assertEqual(sum(value for _name, value, _role in parts), 4330000)   # the parts are the whole battery as it was new
@@ -107,8 +107,8 @@ class BatteryAndMemoryChartTests(unittest.TestCase):
             self.assertEqual(battery_parts(*missing), [])   # unknown or implausible figures draw nothing rather than a guess
 
     def test_memory_users_group_an_app_and_never_count_twice(self):
-        from my_fedora_center.app_processes import ProcessReading
-        from my_fedora_center.dashboard_insights import memory_users
+        from px_center.app_processes import ProcessReading
+        from px_center.dashboard_insights import memory_users
         def reading(pid, name, app_id, memory): return ProcessReading(pid, name, app_id, 1, 0.0, memory, 0, None, None)
         readings = [reading(10, "brave", "brave-browser", 600), reading(11, "brave", "brave-browser", 400), reading(20, "gnome-shell", None, 500),
                     reading(30, "helper", None, 100), reading(31, "helper", None, 150), reading(40, "idle", None, 0)]
@@ -119,7 +119,7 @@ class BatteryAndMemoryChartTests(unittest.TestCase):
 class WeekHistoryTests(unittest.TestCase):
     def test_store_keeps_temperature_and_answers_per_day(self):
         from datetime import datetime
-        from my_fedora_center.activity_store import ActivityStore
+        from px_center.activity_store import ActivityStore
         with tempfile.TemporaryDirectory() as folder:
             store = ActivityStore(Path(folder) / "activity.sqlite3")
             store.add(datetime(2026, 11, 15, 10, 0, 5), 10.0, 30.0, 50.0); store.add(datetime(2026, 11, 15, 10, 0, 35), 30.0, 30.0, 70.0)
@@ -135,7 +135,7 @@ class WeekHistoryTests(unittest.TestCase):
     def test_a_store_made_before_temperatures_is_upgraded_in_place(self):
         import sqlite3
         from datetime import datetime
-        from my_fedora_center.activity_store import ActivityStore
+        from px_center.activity_store import ActivityStore
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "activity.sqlite3"
             old = sqlite3.connect(path)
@@ -148,8 +148,8 @@ class WeekHistoryTests(unittest.TestCase):
 
     def test_week_series_and_the_typical_day(self):
         from datetime import date
-        from my_fedora_center.activity_store import DayActivity
-        from my_fedora_center.dashboard_insights import week_caption, week_series
+        from px_center.activity_store import DayActivity
+        from px_center.dashboard_insights import week_caption, week_series
         today = date(2026, 11, 17)
         days = {date(2026, 11, 14): DayActivity(10, 50, 30, None, None, 100), date(2026, 11, 15): DayActivity(20, 60, 30, 55, 80, 100),
                 date(2026, 11, 16): DayActivity(14, 40, 30, 50, 70, 100), today: DayActivity(40, 90, 35, 60, 95, 100)}
@@ -163,12 +163,12 @@ class WeekHistoryTests(unittest.TestCase):
 
 class NotificationCenterTests(unittest.TestCase):
     def center(self, folder):
-        from my_fedora_center.notifications import NotificationCenter
+        from px_center.notifications import NotificationCenter
         return NotificationCenter(Path(folder) / "notifications.json", limit=5)
 
     def test_announced_once_then_again_only_as_the_category_allows(self):
         from datetime import datetime, timedelta
-        from my_fedora_center.notifications import Condition
+        from px_center.notifications import Condition
         everything = {"storage", "temperature", "drives", "battery"}
         full = Condition("storage", "storage", "Main drive is 95% full", "5 GB free.", "storage")
         failing = Condition("drives:Disk:Bad", "drives", "Disk reports a serious problem", "Back up now.", "disk_health")
@@ -190,7 +190,7 @@ class NotificationCenterTests(unittest.TestCase):
 
     def test_starting_the_app_does_not_announce_the_same_thing_again(self):
         from datetime import datetime, timedelta
-        from my_fedora_center.notifications import Condition
+        from px_center.notifications import Condition
         updates = Condition("updates:security", "updates", "2 important security updates, 2 critical", "Chromium.", "updates")
         start = datetime(2026, 11, 17, 15, 52)
         with tempfile.TemporaryDirectory() as folder:
@@ -205,7 +205,7 @@ class NotificationCenterTests(unittest.TestCase):
 
     def test_repeats_already_in_the_list_are_merged_when_it_is_opened(self):
         import json
-        from my_fedora_center.notifications import NotificationCenter
+        from px_center.notifications import NotificationCenter
         row = lambda number, minute, key, title: {"id": number, "at": f"2026-11-17T01:{minute:02d}", "category": "updates", "title": title, "body": "", "page": "updates", "read": True, "key": key}
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "notifications.json"
@@ -216,7 +216,7 @@ class NotificationCenterTests(unittest.TestCase):
 
     def test_a_flickering_reading_is_not_announced_every_time(self):
         from datetime import datetime, timedelta
-        from my_fedora_center.notifications import Condition
+        from px_center.notifications import Condition
         hot = Condition("temperature:Processor", "temperature", "Processor is running very hot", "About 95 °C.", "sensors")
         start = datetime(2026, 11, 17, 9, 0)
         with tempfile.TemporaryDirectory() as folder:
@@ -228,7 +228,7 @@ class NotificationCenterTests(unittest.TestCase):
 
     def test_list_is_capped_and_a_damaged_file_starts_empty(self):
         from datetime import datetime, timedelta
-        from my_fedora_center.notifications import Condition, NotificationCenter
+        from px_center.notifications import Condition, NotificationCenter
         with tempfile.TemporaryDirectory() as folder:
             center = self.center(folder)
             for index in range(8):
@@ -240,7 +240,7 @@ class NotificationCenterTests(unittest.TestCase):
 
     def test_quiet_hours_wrap_past_midnight(self):
         from datetime import datetime
-        from my_fedora_center.notifications import describe_time, in_quiet_hours
+        from px_center.notifications import describe_time, in_quiet_hours
         at = lambda hour: datetime(2026, 11, 17, hour, 30)
         self.assertTrue(in_quiet_hours(at(23), True, 23, 7)); self.assertTrue(in_quiet_hours(at(3), True, 23, 7)); self.assertFalse(in_quiet_hours(at(12), True, 23, 7))
         self.assertTrue(in_quiet_hours(at(14), True, 13, 15)); self.assertFalse(in_quiet_hours(at(3), False, 23, 7)); self.assertFalse(in_quiet_hours(at(3), True, 5, 5))
@@ -248,9 +248,9 @@ class NotificationCenterTests(unittest.TestCase):
 
     def test_attention_items_carry_a_category_and_low_memory_and_battery_are_noticed(self):
         from types import SimpleNamespace
-        from my_fedora_center.dashboard_insights import MemoryBreakdown, conditions_from
-        from my_fedora_center.hardware import BatteryInfo
-        from my_fedora_center.notifications import CATEGORIES
+        from px_center.dashboard_insights import MemoryBreakdown, conditions_from
+        from px_center.hardware import BatteryInfo
+        from px_center.notifications import CATEGORIES
         items = attention_items(batteries=(BatteryInfo("BAT0", 12, "Discharging", 100, 90, 90.0, 10, "uWh"),), memory=MemoryBreakdown(1000, 950, 30, 20),
                                 hot=(("Processor", 95.0, 100.0),), failed_services=2)
         conditions = conditions_from(items)
@@ -262,7 +262,7 @@ class NotificationCenterTests(unittest.TestCase):
 class NotificationSilencingTests(unittest.TestCase):
     def test_snooze_waits_and_mute_is_for_good(self):
         from datetime import datetime, timedelta
-        from my_fedora_center.notifications import Condition, NotificationCenter
+        from px_center.notifications import Condition, NotificationCenter
         worn = Condition("battery:BAT0:worn", "battery", "Battery holds 36%", "It runs for less time.", "hardware")
         firmware = Condition("updates:firmware", "updates", "1 firmware update available", "UEFI dbx.", "maintenance")
         start = datetime(2026, 11, 17, 9, 0); on = {"battery", "updates"}
@@ -280,8 +280,8 @@ class NotificationSilencingTests(unittest.TestCase):
 
     def test_background_notifications_join_the_list_without_being_repeated(self):
         from datetime import datetime, timedelta
-        from my_fedora_center.activity_recorder import record_in_center
-        from my_fedora_center.notifications import Condition, NotificationCenter
+        from px_center.activity_recorder import record_in_center
+        from px_center.notifications import Condition, NotificationCenter
         start = datetime(2026, 11, 17, 3, 0)
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "notifications.json"
@@ -308,11 +308,11 @@ class StartupToggleTests(unittest.TestCase):
         (folder / "autostart" / name).write_text(f"[Desktop Entry]\nType=Application\nName={name.removesuffix('.desktop').title()}\nName[ar]=اسم\nExec=/usr/bin/true\n{extra}", encoding="utf-8")
 
     def scan(self):
-        from my_fedora_center.startup_apps import StartupCollector
+        from px_center.startup_apps import StartupCollector
         return {entry.filename: entry for entry in StartupCollector(config_home=self.config_home, config_dirs=(self.system,), desktop="GNOME").scan().entries}
 
     def test_a_system_entry_is_switched_off_by_a_copy_and_back_on_by_removing_it(self):
-        from my_fedora_center.startup_control import set_startup
+        from px_center.startup_control import set_startup
         self.entry(self.system, "chat.desktop")
         original = (self.system / "autostart" / "chat.desktop").read_text()
         message = set_startup(self.scan()["chat.desktop"], False, self.config_home, (self.system,))
@@ -326,7 +326,7 @@ class StartupToggleTests(unittest.TestCase):
         self.assertEqual(self.scan()["chat.desktop"].state, "Configured to start")
 
     def test_the_persons_own_entry_is_edited_in_place_and_kept(self):
-        from my_fedora_center.startup_control import set_startup
+        from px_center.startup_control import set_startup
         self.entry(self.config_home, "notes.desktop", "X-Custom=keep\n")
         set_startup(self.scan()["notes.desktop"], False, self.config_home, (self.system,))
         self.assertEqual(self.scan()["notes.desktop"].state, "Disabled")
@@ -336,7 +336,7 @@ class StartupToggleTests(unittest.TestCase):
         self.assertEqual(self.scan()["notes.desktop"].state, "Configured to start")
 
     def test_an_installed_app_is_added_then_switched_and_removed(self):
-        from my_fedora_center.startup_control import add_startup, added_here, remove_startup, set_startup
+        from px_center.startup_control import add_startup, added_here, remove_startup, set_startup
         launcher = Path(self.folder.name) / "org.example.Notes.desktop"
         launcher.write_text("[Desktop Entry]\nType=Application\nName=Notes\nExec=notes --hidden\nNoDisplay=true\nIcon=notes\n", encoding="utf-8")
         message = add_startup(launcher, "org.example.Notes.desktop", self.config_home)
@@ -351,7 +351,7 @@ class StartupToggleTests(unittest.TestCase):
         self.assertNotIn("org.example.Notes.desktop", self.scan()); self.assertTrue(launcher.exists())   # the app itself is untouched
 
     def test_only_entries_added_here_can_be_removed_and_bad_launchers_are_refused(self):
-        from my_fedora_center.startup_control import add_startup, remove_startup
+        from px_center.startup_control import add_startup, remove_startup
         self.entry(self.config_home, "mine.desktop"); self.entry(self.system, "chat.desktop")
         for name in ("mine.desktop", "chat.desktop"):
             with self.assertRaises(ValueError): remove_startup(self.scan()[name], self.config_home)
@@ -361,7 +361,7 @@ class StartupToggleTests(unittest.TestCase):
         with self.assertRaises(ValueError): add_startup(broken, "../escape.desktop", self.config_home)   # never outside the startup folder
 
     def test_parts_of_the_desktop_and_odd_entries_have_no_switch(self):
-        from my_fedora_center.startup_control import PROTECTED_REASON, set_startup, toggle_reason
+        from px_center.startup_control import PROTECTED_REASON, set_startup, toggle_reason
         self.entry(self.system, "gnome-keyring-secrets.desktop"); self.entry(self.system, "org.gnome.SettingsDaemon.Power.desktop")
         self.entry(self.system, "phase.desktop", "X-GNOME-Autostart-Phase=Initialization\n"); self.entry(self.system, "kde-only.desktop", "OnlyShowIn=KDE;\n")
         entries = self.scan()
@@ -374,22 +374,22 @@ class StartupToggleTests(unittest.TestCase):
 
 class ServiceControlTests(unittest.TestCase):
     def service(self, name, manager="System services", active="active", sub="running"):
-        from my_fedora_center.services import Service
+        from px_center.services import Service
         return Service(name, "A service", active, sub, "loaded", manager)
 
     def test_services_the_computer_needs_offer_no_action(self):
-        from my_fedora_center.service_control import OWN_REASON, PROTECTED_REASON, action_step, available_actions, protected_reason
+        from px_center.service_control import OWN_REASON, PROTECTED_REASON, action_step, available_actions, protected_reason
         for name in ("systemd-logind.service", "dbus-broker.service", "gdm.service", "NetworkManager.service", "polkit.service", "user@1000.service", "firewalld.service",
                      "wpa_supplicant.service", "pipewire.service", "org.gnome.Shell@wayland.service", "getty@tty1.service"):
             service = self.service(name)
             self.assertEqual(protected_reason(service), PROTECTED_REASON, name); self.assertEqual(available_actions(service, "enabled"), [])
             with self.assertRaises(ValueError): action_step(service, "stop")
-        self.assertEqual(protected_reason(self.service("my-fedora-center-activity.service", "User services")), OWN_REASON)
+        self.assertEqual(protected_reason(self.service("px-center-activity.service", "User services")), OWN_REASON)
         self.assertIn("unusual name", protected_reason(self.service("bad name;rm.service")))
         self.assertIsNone(protected_reason(self.service("cups.service")))
 
     def test_actions_fit_the_state_and_commands_are_exact(self):
-        from my_fedora_center.service_control import action_step, available_actions, startup_text
+        from px_center.service_control import action_step, available_actions, startup_text
         running = self.service("cups.service"); stopped = self.service("bluetooth.service", active="inactive", sub="dead")
         self.assertEqual(available_actions(running, "enabled"), ["stop", "restart", "disable"])
         self.assertEqual(available_actions(stopped, "disabled"), ["start", "enable"])
@@ -419,7 +419,7 @@ class ConnectionCheckTests(unittest.TestCase):
         return run
 
     def test_each_place_the_connection_can_stop_gets_its_own_answer(self):
-        from my_fedora_center.network_tools import check_connection
+        from px_center.network_tools import check_connection
         working = check_connection(self.runner(), lambda: 12.0, lambda: "ok")
         self.assertTrue(working.working); self.assertEqual(working.verdict, "The internet is working."); self.assertEqual(working.advice, "")
         self.assertEqual([step.ok for step in working.steps], [True, True, True, True]); self.assertIn("Wi-Fi", working.steps[0].text); self.assertIn("2 ms", working.steps[1].text)
@@ -438,8 +438,8 @@ class ConnectionCheckTests(unittest.TestCase):
 
     def test_commands_take_only_addresses_and_speed_is_capped(self):
         import io
-        from my_fedora_center import network_tools
-        from my_fedora_center.network_tools import SPEED_BYTES, connection_kind, default_route, measure_download, ping
+        from px_center import network_tools
+        from px_center.network_tools import SPEED_BYTES, connection_kind, default_route, measure_download, ping
         calls = []
         def run(arguments, timeout=12):
             import subprocess
@@ -463,7 +463,7 @@ class ConnectionCheckTests(unittest.TestCase):
 
 class SystemReportTests(unittest.TestCase):
     def test_identifying_details_are_taken_out(self):
-        from my_fedora_center.system_report import scrub
+        from px_center.system_report import scrub
         text = "user sam at /home/sam/Documents on host laptop-7 mac aa:bb:cc:dd:ee:ff ip 192.168.1.20 and fe80:0:0:0:1:2:3:4 kernel 7.3.3 samantha stays"
         cleaned = scrub(text, "sam", "laptop-7", "/home/sam")
         for secret in ("/home/sam", "laptop-7", "aa:bb:cc:dd:ee:ff", "192.168.1.20", "fe80:0:0:0:1:2:3:4", "user sam "): self.assertNotIn(secret, cleaned)
@@ -471,7 +471,7 @@ class SystemReportTests(unittest.TestCase):
 
     def test_one_failing_part_does_not_lose_the_report_and_it_is_saved_privately(self):
         from datetime import datetime
-        from my_fedora_center.system_report import build_report, save_report, suggested_name
+        from px_center.system_report import build_report, save_report, suggested_name
         def broken(): raise RuntimeError("udisks is gone")
         report = build_report(datetime(2026, 11, 17, 17, 0), (("This computer", lambda: ["Model: Example 15", "Owner folder /home/sam/x"]), ("Drives", broken)), user="sam", host="box", home="/home/sam")
         self.assertIn("Made on 2026-11-17 at 17:00", report); self.assertIn("Model: Example 15", report); self.assertIn("This part could not be read (RuntimeError).", report)
@@ -495,7 +495,7 @@ class ExternalDriveTests(unittest.TestCase):
 
     def test_built_in_drives_and_empty_readers_are_left_out(self):
         import types
-        from my_fedora_center.external_drives import external_drives
+        from px_center.external_drives import external_drives
         monitor = types.SimpleNamespace(get_connected_drives=lambda: [
             self.drive("Internal NVMe"), self.drive("Card reader", can_eject=True, media=False),
             self.drive("USB disk", stop=True, volumes=(("Backup", "/run/media/x/Backup"), ("Spare", None))), self.drive("Stick", can_eject=True)])
@@ -505,16 +505,16 @@ class ExternalDriveTests(unittest.TestCase):
         self.assertEqual(found[0].detail, "Backup: 120.0 GB free of 512.0 GB · Spare: connected, not opened"); self.assertEqual(found[1].detail, "No readable volume on it")
 
     def test_a_refused_eject_says_what_to_do_and_not_to_unplug(self):
-        from my_fedora_center.external_drives import eject_error_text
+        from px_center.external_drives import eject_error_text
         self.assertIn("Close the files", eject_error_text("Error unmounting /dev/sda1: target is busy"))
         for message in ("target is busy", "Not authorized to perform operation", "Something odd happened."): self.assertIn("Do not unplug it yet", eject_error_text(message))
 
     def test_a_connected_drive_becomes_one_notification_that_opens_storage(self):
         import types
         from datetime import datetime
-        from my_fedora_center.external_drives import connected_condition, is_external
-        from my_fedora_center.notifications import CATEGORIES, NotificationCenter, enabled_categories
-        from my_fedora_center.settings import Settings
+        from px_center.external_drives import connected_condition, is_external
+        from px_center.notifications import CATEGORIES, NotificationCenter, enabled_categories
+        from px_center.settings import Settings
         self.assertIn("devices", CATEGORIES); self.assertTrue(Settings().notify_devices); self.assertIn("devices", enabled_categories(Settings()))
         self.assertNotIn("devices", enabled_categories(Settings(notify_devices=False)))
         condition = connected_condition("SKHynix  512GB\nDisk")
@@ -531,7 +531,7 @@ class ErrorExplanationTests(unittest.TestCase):
     """Known log messages get a plain explanation; anything else gets none, never a guess."""
 
     def test_real_messages_are_explained_with_the_right_weight(self):
-        from my_fedora_center.error_explain import ATTENTION, HARMLESS, USUALLY, explain
+        from px_center.error_explain import ATTENTION, HARMLESS, USUALLY, explain
         cases = (("kernel", "Buffer I/O error on dev sda1, logical block 0, async page read", ATTENTION, "A drive stopped answering (sda)", "disk_health"),
                  ("kernel", "xhci_hcd 0000:3b:00.0: HC died; cleaning up", ATTENTION, "The USB ports stopped working", "maintenance"),
                  ("kernel", "Out of memory: Killed process 4242 (firefox) total-vm:1kB", ATTENTION, "Memory ran out and firefox was closed", "performance"),
@@ -549,7 +549,7 @@ class ErrorExplanationTests(unittest.TestCase):
             self.assertTrue(known.meaning.endswith(".")); self.assertNotIn("{", known.meaning + known.action + known.title)
 
     def test_no_guess_is_made_and_ordinary_notices_are_left_alone(self):
-        from my_fedora_center.error_explain import explain
+        from px_center.error_explain import explain
         for identifier, message in (("polkitd", "Error evaluating admin rules: Error: Helper exited with non-zero exit status 1"), ("kernel", "something nobody has seen before"),
                                     ("myapp", "Failed to frobnicate the widget"), ("pipewire", "ACPI Error: this is not the kernel speaking"), (None, None)):
             self.assertIsNone(explain(identifier, message, 3), message)
@@ -561,7 +561,7 @@ class ErrorExplanationTests(unittest.TestCase):
     def test_repeats_are_counted_together_and_what_matters_comes_first(self):
         import types
         from datetime import datetime
-        from my_fedora_center.error_explain import ATTENTION, summarize
+        from px_center.error_explain import ATTENTION, summarize
         event = lambda minute, identifier, message, severity=3: types.SimpleNamespace(identifier=identifier, unit=None, message=message, severity=severity, timestamp=datetime(2026, 11, 17, 16, minute))
         events = [event(1, "gdm-password", "gkr-pam: unable to locate daemon control file"), event(2, "gdm-password", "gkr-pam: unable to locate daemon control file"),
                   event(3, "kernel", "I/O error, dev sda, sector 5 op 0x0:(READ)"), event(9, "kernel", "Buffer I/O error on dev sda1, logical block 0"), event(4, "kernel", "a line nobody knows"),
@@ -574,7 +574,7 @@ class ErrorExplanationTests(unittest.TestCase):
 class WindowFitsTheScreenTests(unittest.TestCase):
     """The starting window is sized from the screen's logical size (what is left after display scaling)."""
     def test_starting_size_never_exceeds_the_screen_and_small_screens_start_maximized(self):
-        from my_fedora_center.app import COLLAPSE_BELOW, MIN_WINDOW, initial_window_size
+        from px_center.app import COLLAPSE_BELOW, MIN_WINDOW, initial_window_size
         for screen in ((960, 540), (1024, 768), (1280, 720), (1280, 800), (1366, 768), (1536, 864), (1920, 1080), (2560, 1440), (3840, 2160)):
             width, height, fill = initial_window_size(*screen)
             self.assertLessEqual(width, max(screen[0], MIN_WINDOW[0]), screen); self.assertLessEqual(height, max(screen[1], MIN_WINDOW[1]), screen)

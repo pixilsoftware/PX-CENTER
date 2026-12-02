@@ -7,8 +7,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from my_fedora_center import backup
-from my_fedora_center.backup import (BackupConfig, Job, backup_root, check_destination, delete_version, disk_of, home_folders, list_versions, load_config,
+from px_center import backup
+from px_center.backup import (BackupConfig, Job, backup_root, check_destination, delete_version, disk_of, home_folders, list_versions, load_config,
                                      normalize_sources, parse_errors, parse_progress, parse_stats, plan_backup, plan_restore, prune, relative_to_home,
                                      restore_target, run_backup, run_restore, save_config, valid_source, age_text)
 
@@ -122,7 +122,7 @@ class DestinationTests(Sandbox):
             self.assertIsNone(disk_of("tmpfs", sys_root))
 
     def test_advice_tells_the_same_drive_from_another(self):
-        from my_fedora_center.backup import Destination
+        from px_center.backup import Destination
         self.assertIn("same drive", Destination(self.drive, True, same_drive=True).advice)
         self.assertIn("different drive", Destination(self.drive, True, same_drive=False).advice)
         self.assertEqual(Destination(self.drive, True).advice, ""); self.assertEqual(Destination(self.drive, False, "why").advice, "why")
@@ -249,7 +249,7 @@ class BackupPageTests(Sandbox):
         gi.require_version("Adw", "1")
         from gi.repository import Adw
         Adw.init()
-        from my_fedora_center.backup_view import BackupView
+        from px_center.backup_view import BackupView
         machine = mock.patch.object(backup, "machine_name", lambda: "me@box"); machine.start(); self.addCleanup(machine.stop)
         self.schedule = FakeSchedule()
         self.view = BackupView(self.home, Path(self._temporary.name) / "backup.json", self.schedule, self.record_path)
@@ -294,7 +294,7 @@ class BackupPageTests(Sandbox):
 
     def test_a_place_that_cannot_hold_backups_is_refused_and_the_earlier_choice_stays(self):
         view = self.view
-        with mock.patch("my_fedora_center.backup_view.notice") as told:
+        with mock.patch("px_center.backup_view.notice") as told:
             view.set_place(self.home / "Documents" / "letters"); self.assertIn("inside “Documents”", told.call_args[0][2]); self.assertEqual(view.config.destination, "")
             view.add_folder(Path("/etc")); self.assertIn("cannot be added", told.call_args[0][1])
             view.add_folder(self.home / "Documents" / "letters"); self.assertIn("inside “Documents”", told.call_args[0][2])
@@ -349,9 +349,9 @@ class RecordAndReminderTests(unittest.TestCase):
         self.assertEqual(backup.reminder(BackupConfig(("Documents",), "/drive", remind_days=1), backup.Record("/drive", self.NOW - timedelta(days=1)), self.NOW)[0], "Last backup was 1 day ago")
 
     def test_the_reminder_is_one_attention_item_that_opens_the_backup_page(self):
-        from my_fedora_center.dashboard_insights import attention_items, conditions_from
-        from my_fedora_center.notifications import CATEGORIES
-        from my_fedora_center.settings import Settings
+        from px_center.dashboard_insights import attention_items, conditions_from
+        from px_center.notifications import CATEGORIES
+        from px_center.settings import Settings
         items = attention_items(backup_reminder=("Last backup was 9 days ago", "Connect the backup drive."))
         self.assertEqual([(item.title, item.page, item.key, item.category) for item in items], [("Last backup was 9 days ago", "backup", "backup:old", "backup")])
         self.assertEqual(conditions_from(items)[0].page, "backup"); self.assertEqual(attention_items(), ())
@@ -373,7 +373,7 @@ class AutomaticBackupTests(Sandbox):
         save_config(BackupConfig(("Documents", "Pictures"), str(self.drive), 10, True, True, "daily", 7), self.config_file)
 
     def once(self, **more):
-        from my_fedora_center.backup_job import run_once
+        from px_center.backup_job import run_once
         self.clock += timedelta(minutes=1)
         return run_once(self.home, self.config_file, self.record_path, lambda title, body: self.told.append((title, body)), now=lambda: self.clock, machine="me@box", **more)
 
@@ -416,7 +416,7 @@ class AutomaticBackupTests(Sandbox):
 
 class ScheduleTests(unittest.TestCase):
     def test_turning_on_writes_both_files_and_starts_the_timer_and_off_removes_them(self):
-        from my_fedora_center.backup_schedule import SERVICE, TIMER, BackupSchedule
+        from px_center.backup_schedule import SERVICE, TIMER, BackupSchedule
         with tempfile.TemporaryDirectory() as temporary:
             calls = []; state = {"enabled": False}
             def runner(arguments):
@@ -429,14 +429,14 @@ class ScheduleTests(unittest.TestCase):
             self.assertFalse(schedule.enabled()); self.assertTrue(schedule.enable()); self.assertTrue(schedule.enabled())
             self.assertEqual(calls[1:3], [["daemon-reload"], ["enable", "--now", TIMER]])
             service = (folder / SERVICE).read_text(); timer = (folder / TIMER).read_text()
-            self.assertIn("Type=oneshot", service); self.assertIn("-m my_fedora_center.backup_job", service); self.assertIn("WorkingDirectory=/opt/app", service)
+            self.assertIn("Type=oneshot", service); self.assertIn("-m px_center.backup_job", service); self.assertIn("WorkingDirectory=/opt/app", service)
             self.assertIn("OnCalendar=hourly", timer); self.assertIn("Persistent=true", timer); self.assertIn("WantedBy=timers.target", timer)
             self.assertFalse(schedule.repair())
             moved = BackupSchedule(Path("/opt/new place"), Path(temporary), runner); self.assertTrue(moved.repair()); self.assertIn("WorkingDirectory=/opt/new place", (folder / SERVICE).read_text())
             self.assertTrue(schedule.disable()); self.assertFalse((folder / SERVICE).exists()); self.assertFalse((folder / TIMER).exists()); self.assertFalse(schedule.repair())
 
     def test_a_system_that_refuses_is_reported_as_not_turned_on(self):
-        from my_fedora_center.backup_schedule import BackupSchedule
+        from px_center.backup_schedule import BackupSchedule
         with tempfile.TemporaryDirectory() as temporary:
             refuse = BackupSchedule(Path("/opt/app"), Path(temporary), lambda arguments: mock.Mock(returncode=1, stdout=""))
             self.assertFalse(refuse.enable()); self.assertFalse(refuse.enabled())
@@ -459,7 +459,7 @@ class AutomaticPageTests(BackupPageTests):
         view.refresh(); self.spin(lambda: not view._loading and self.schedule.on); self.assertEqual(self.schedule.calls[-1], "enable")
 
     def test_with_the_drive_away_the_page_still_says_when_the_last_backup_was(self):
-        from my_fedora_center.backup_view import auto_text, status_text
+        from px_center.backup_view import auto_text, status_text
         config = BackupConfig(("Documents",), "/run/media/me/Drive", auto="daily"); away = backup.Destination(Path(config.destination), False, "This folder is not there right now. If it is on an external drive, connect the drive.")
         record = backup.Record(config.destination, datetime.now() - timedelta(days=3), datetime.now(), False, "The backup drive was not connected.")
         self.assertTrue(status_text(away, (), config, record).startswith("Last backup: 3 days ago. This folder is not there right now."))

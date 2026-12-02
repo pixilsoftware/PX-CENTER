@@ -7,7 +7,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk
 
-from my_fedora_center.sensors import MinMax, SensorCollector, format_value, near_limit
+from px_center.sensors import MinMax, SensorCollector, format_value, near_limit
 
 
 def write(root: Path, relative: str, text: str) -> None:
@@ -67,7 +67,7 @@ class PowerPermissionTests(unittest.TestCase):
         import os, tempfile
         from pathlib import Path
         from unittest import mock
-        from my_fedora_center.sensors import SensorCollector
+        from px_center.sensors import SensorCollector
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); collector = SensorCollector(hwmon=root / "hwmon", powercap=root / "powercap")
             self.assertFalse(collector.power_locked())                      # no power counters at all
@@ -75,7 +75,7 @@ class PowerPermissionTests(unittest.TestCase):
             self.assertFalse(collector.power_locked())                      # a zone without a counter
             (zone / "energy_uj").write_text("123\n")
             self.assertFalse(collector.power_locked())                      # readable
-            with mock.patch("my_fedora_center.sensors.os.access", return_value=False):
+            with mock.patch("px_center.sensors.os.access", return_value=False):
                 self.assertTrue(collector.power_locked())                   # there, but not for this user
 
 
@@ -84,7 +84,7 @@ class OrganizeTests(unittest.TestCase):
     def tearDown(self): self.fake.directory.cleanup()
 
     def test_main_readings_are_grouped_by_kind_and_the_rest_left_for_all_readings(self):
-        from my_fedora_center.sensors import organize, temperature_scale
+        from px_center.sensors import organize, temperature_scale
         write(self.fake.root, "hwmon/hwmon3/name", "acpitz"); write(self.fake.root, "hwmon/hwmon3/temp1_input", "30000")
         self.fake.collector.sample(); write(self.fake.root, "powercap/intel-rapl:0/energy_uj", "7000000"); self.fake.now[0] += 2
         overview = organize(self.fake.collector.sample())
@@ -99,7 +99,7 @@ class OrganizeTests(unittest.TestCase):
 class SensorsViewTests(unittest.TestCase):
     def test_page_shows_summary_temperature_bars_and_all_readings_updating_in_place(self):
         Adw.init(); fake = FakeSystem()
-        from my_fedora_center.sensors_view import SensorsView
+        from px_center.sensors_view import SensorsView
         view = SensorsView(fake.collector); view._show(fake.collector.sample())
         meter, value, _span = view._meters["hwmon0/temp1_input"]
         self.assertEqual(value.get_label(), "55 °C"); self.assertEqual(meter.limit, 100.0)

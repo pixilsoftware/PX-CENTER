@@ -8,9 +8,9 @@ import unittest
 import urllib.error
 import urllib.request
 
-from my_fedora_center import remote_status
-from my_fedora_center.quick_readings import QuickReadings
-from my_fedora_center.remote_status import RemoteService, build_status, make_handler, new_token, read_token, scriptable_script, serve, status_url, tailscale_address, tailscale_name
+from px_center import remote_status
+from px_center.quick_readings import QuickReadings
+from px_center.remote_status import RemoteService, build_status, make_handler, new_token, read_token, scriptable_script, serve, status_url, tailscale_address, tailscale_name
 
 
 def answer(text="", code=0): return subprocess.CompletedProcess([], code, text, "")
@@ -76,15 +76,15 @@ class RemoteStatusTests(unittest.TestCase):
                 if arguments[2] == "is-active": return answer("active\n" if state["active"] else "inactive\n", 0 if state["active"] else 3)
                 return answer()
             service = RemoteService(Path("/opt/app"), Path(directory), runner)
-            self.assertFalse(service.active()); self.assertTrue(service.enable()); self.assertIn("-m my_fedora_center.remote_status", service.unit_path.read_text())
-            self.assertTrue(service.restart()); self.assertEqual(calls[-3:-1], [["reset-failed", "my-fedora-center-remote.service"], ["restart", "my-fedora-center-remote.service"]])
+            self.assertFalse(service.active()); self.assertTrue(service.enable()); self.assertIn("-m px_center.remote_status", service.unit_path.read_text())
+            self.assertTrue(service.restart()); self.assertEqual(calls[-3:-1], [["reset-failed", "px-center-remote.service"], ["restart", "px-center-remote.service"]])
             self.assertTrue(service.disable()); self.assertFalse(service.unit_path.exists())
         script = scriptable_script("http://laptop.tail1.ts.net:47631/status/abc.json")
         self.assertIn('const URL = "http://laptop.tail1.ts.net:47631/status/abc.json";', script); self.assertNotIn("__URL__", script); self.assertEqual(script.count("new Request("), 1)
 
     def test_only_real_problems_reach_the_phone_and_the_pace_quickens_while_somebody_watches(self):
         from types import SimpleNamespace as N
-        from my_fedora_center.remote_status import LIVE_SECONDS, SAMPLE_SECONDS, Reader, problems
+        from px_center.remote_status import LIVE_SECONDS, SAMPLE_SECONDS, Reader, problems
         items = [N(title="SKHynix was connected", read=False, category="devices"), N(title="Main drive is 91% full", read=False, category="storage"), N(title="Old", read=True, category="storage")]
         self.assertEqual(problems(items), ["Main drive is 91% full"])
         reader = Reader.__new__(Reader); reader._lock = threading.Lock(); reader._latest = {"at": "x"}; reader._asked = 0.0
@@ -92,7 +92,7 @@ class RemoteStatusTests(unittest.TestCase):
 
     def test_the_live_page_is_served_only_with_the_key_and_may_load_nothing_from_elsewhere(self):
         from http.server import ThreadingHTTPServer
-        from my_fedora_center.remote_status import live_url
+        from px_center.remote_status import live_url
         token = "k" * 43; server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(token, lambda: {"name": "laptop", "at": "now"}))
         threading.Thread(target=server.serve_forever, daemon=True).start(); base = f"http://127.0.0.1:{server.server_address[1]}"
         try:
@@ -106,7 +106,7 @@ class RemoteStatusTests(unittest.TestCase):
 
     def test_the_phone_fetches_the_widget_code_itself_so_the_script_is_pasted_only_once(self):
         from http.server import ThreadingHTTPServer
-        from my_fedora_center.remote_status import loader_script, widget_url
+        from px_center.remote_status import loader_script, widget_url
         token = "k" * 43; server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(token, lambda: {"at": "now"}))
         threading.Thread(target=server.serve_forever, daemon=True).start(); port = server.server_address[1]; base = f"http://127.0.0.1:{port}"
         try:
@@ -120,7 +120,7 @@ class RemoteStatusTests(unittest.TestCase):
         self.assertIn('const WIDGET = "http://laptop.tail1.ts.net:47631/widget/abc.js";', loader); self.assertIn("my-computer-widget.js", loader); self.assertEqual(loader.count("new Request("), 1)
 
     def test_power_state_tells_mains_from_battery_and_how_long_it_lasts(self):
-        from my_fedora_center.remote_status import power_state
+        from px_center.remote_status import power_state
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory); self.assertEqual(power_state(root), ("", None)); self.assertEqual(power_state(root / "missing"), ("", None))
             battery = root / "BAT0"; battery.mkdir(); (battery / "type").write_text("Battery\n"); (battery / "status").write_text("Full\n")
@@ -132,7 +132,7 @@ class RemoteStatusTests(unittest.TestCase):
             (battery / "power_now").write_text("0\n"); (battery / "current_now").write_text("0\n"); self.assertEqual(power_state(root), ("battery", None))   # no rate yet: no guess
 
     def test_history_keeps_one_averaged_point_per_five_minutes_for_six_hours(self):
-        from my_fedora_center.remote_status import History
+        from px_center.remote_status import History
         history = History(seconds=300, points=3)
         self.assertEqual(history.series(), {"minutes": 5, "cpu": [], "temperature": []})
         for second, cpu in ((0, 10), (100, 20), (200, 90), (300, 40)): history.add(float(second), cpu, 50 + cpu / 10)

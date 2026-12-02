@@ -2,10 +2,10 @@ import signal
 import subprocess
 import unittest
 
-from my_fedora_center.app_control import (
+from px_center.app_control import (
     BLOCK_SELF, BLOCK_SESSION, BLOCK_SYSTEM, Controller, SELF_APP_ID, block_reason, scope_unit, target_for_app, target_for_process,
 )
-from my_fedora_center.app_processes import AppGroup, ProcessReading
+from px_center.app_processes import AppGroup, ProcessReading
 
 ME, MY_PID = 1000, 4242
 SHELL = "/user.slice/user-1000.slice/user@1000.service/session.slice/org.gnome.Shell@user.service"
@@ -64,7 +64,7 @@ class SafetyRuleTests(unittest.TestCase):
         self.assertEqual(scope_unit(SHELL), None)
 
     def test_a_group_of_only_protected_processes_is_blocked(self):
-        target = target_for_app(AppGroup(SELF_APP_ID, "My Fedora Center", [reading(MY_PID, "python3", BRAVE_SCOPE)]), ME, MY_PID)
+        target = target_for_app(AppGroup(SELF_APP_ID, "PX-CENTER", [reading(MY_PID, "python3", BRAVE_SCOPE)]), ME, MY_PID)
         self.assertEqual(target.blocked, BLOCK_SELF)
         self.assertEqual(target.pids, ())
 

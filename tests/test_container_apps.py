@@ -3,8 +3,8 @@ import subprocess
 import tempfile
 import unittest
 
-from my_fedora_center import container_apps
-from my_fedora_center.container_apps import Launcher, check, launchers, split_key, upgrade_commands
+from px_center import container_apps
+from px_center.container_apps import Launcher, check, launchers, split_key, upgrade_commands
 
 
 def answer(text="", code=0): return subprocess.CompletedProcess([], code, text, "")
@@ -66,8 +66,8 @@ class ContainerAppTests(unittest.TestCase):
         self.assertIsNone(split_key("box:--option")); self.assertEqual(split_key("box:pkg"), ("box", "pkg"))
 
     def test_the_updates_page_gets_a_source_only_when_container_apps_exist_and_can_install_them(self):
-        from my_fedora_center.update_installer import InstallPlan, steps_for, stoppable
-        from my_fedora_center.updates import UpdateCollector
+        from px_center.update_installer import InstallPlan, steps_for, stoppable
+        from px_center.updates import UpdateCollector
         def runner(arguments, cancelled): return answer("")
         none = UpdateCollector(runner, lambda: {}, lambda fresh: None).check(False)
         self.assertNotIn(container_apps.SOURCE, [source.source for source in none.sources])
@@ -80,7 +80,7 @@ class ContainerAppTests(unittest.TestCase):
         step = steps_for(plan)[0]; self.assertEqual(step.label, "Apps in the container claude-desktop"); self.assertEqual(step.command[:4], ("podman", "exec", "--user", "root")); self.assertFalse(stoppable(step))
 
     def test_programs_put_in_place_by_hand_are_named_as_not_covered(self):
-        from my_fedora_center.container_apps import untracked_apps, untracked_text
+        from px_center.container_apps import untracked_apps, untracked_text
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory); bin_folder = home / ".local" / "bin"; bin_folder.mkdir(parents=True); (home / "Applications").mkdir()
             for name in ("claude", "codex", "codex.standalone.20261103.bak", ".hidden", "notes.txt"):

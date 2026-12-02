@@ -1,6 +1,6 @@
 import unittest
 
-from my_fedora_center import charts
+from px_center import charts
 
 
 class ToneTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class QuickLookToneTests(unittest.TestCase):
     def test_each_row_is_judged_by_what_it_is_about(self):
         from types import SimpleNamespace as N
         from datetime import datetime
-        from my_fedora_center import dashboard_insights as I
+        from px_center import dashboard_insights as I
         self.assertEqual([I.services_tone(None), I.services_tone({"running": 3, "failed": 0}), I.services_tone({"failed": 1})], [None, "good", "bad"])
         source = lambda *items: N(state="updates_available", updates=list(items))
         check = lambda *items: N(sources=[source(*items)])
@@ -79,7 +79,7 @@ class AxisTests(unittest.TestCase):
 class BatteryDrawTests(unittest.TestCase):
     def test_battery_draw_says_where_the_power_comes_from_when_the_battery_is_not_used(self):
         from types import SimpleNamespace as N
-        from my_fedora_center.dashboard_view import battery_draw_words
+        from px_center.dashboard_view import battery_draw_words
         self.assertEqual([battery_draw_words(None), battery_draw_words(N(status="Full")), battery_draw_words(N(status="Not charging")), battery_draw_words(N(status="Charging"))],
                          ["No battery", "On charger", "On charger", "Charging"])
 
@@ -91,7 +91,7 @@ class SecondComputerReportTests(unittest.TestCase):
     def test_software_network_interfaces_are_not_listed_as_cables(self):
         import tempfile
         from pathlib import Path
-        from my_fedora_center import resources
+        from px_center import resources
         with tempfile.TemporaryDirectory() as temporary:
             net = Path(temporary) / "sys/class/net"
             for name, physical in (("wlo1", True), ("enp0s31f6", True), ("docker0", False), ("br-bc060f0cb54d", False), ("veth1a2b", False), ("tailscale0", False)):
@@ -104,7 +104,7 @@ class SecondComputerReportTests(unittest.TestCase):
     def test_a_fan_from_a_driver_with_a_technical_name_is_called_by_its_label(self):
         import tempfile
         from pathlib import Path
-        from my_fedora_center.sensors import SensorCollector, organize
+        from px_center.sensors import SensorCollector, organize
         with tempfile.TemporaryDirectory() as temporary:
             hwmon = Path(temporary) / "hwmon"
             for index, (driver, rpm) in enumerate((("dell_smm", "0"), ("Fancy Fan Board", "2400"))):
@@ -117,7 +117,7 @@ class SecondComputerReportTests(unittest.TestCase):
 class SensorNamesTests(unittest.TestCase):
     def test_drivers_with_technical_names_get_plain_titles(self):
         from pathlib import Path
-        from my_fedora_center.sensors import SensorCollector
+        from px_center.sensors import SensorCollector
         describe = SensorCollector._describe_device
         self.assertEqual(describe(Path("/nonexistent"), "dell_smm")[0], "Dell fan and sensors")
         self.assertEqual(describe(Path("/nonexistent"), "ucsi_source_psy_USBC000:001")[0], "USB-C power")
@@ -133,35 +133,91 @@ class SetupCheckTests(unittest.TestCase):
 
     def test_nothing_missing_means_no_window(self):
         from unittest import mock
-        from my_fedora_center import setup_check
+        from px_center import setup_check
         with mock.patch.object(setup_check.power_access, "rule_installed", return_value=False):
-            self.assertEqual(setup_check.find_gaps(power_locked=lambda: False, journal=lambda: False, extension=self._extension()), [])
+            self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: False, journal=lambda: False, extension=self._extension()), [])
 
     def test_each_gap_is_found_and_in_order(self):
         from unittest import mock
-        from my_fedora_center import setup_check
+        from px_center import setup_check
         with mock.patch.object(setup_check.power_access, "rule_installed", return_value=False):
-            gaps = setup_check.find_gaps(power_locked=lambda: True, journal=lambda: True, extension=self._extension(up_to_date=False, extensions_off=True))
+            gaps = setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: True, journal=lambda: True, extension=self._extension(up_to_date=False, extensions_off=True))
         self.assertEqual([gap.key for gap in gaps], ["power", "journal", "extension", "extensions_off"])
+        leftover = setup_check.find_gaps(leftovers=lambda: {"extension": "/x", "units": []}, power_locked=lambda: False, journal=lambda: False, extension=self._extension())
+        self.assertEqual([(gap.key, gap.password) for gap in leftover], [("old_install", False)])   # the old name's pieces, removed without a password
         self.assertEqual([gap.password for gap in gaps], [True, True, False, False])
         with mock.patch.object(setup_check.power_access, "rule_installed", return_value=True):   # already opened by our rule: nothing to ask
-            self.assertEqual(setup_check.find_gaps(power_locked=lambda: True, journal=lambda: False, extension=self._extension()), [])
-        self.assertEqual(setup_check.find_gaps(power_locked=lambda: False, journal=lambda: False, extension=self._extension(can_start=False, installed=False)), [])   # not GNOME: nothing to offer
+            self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: True, journal=lambda: False, extension=self._extension()), [])
+        self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: False, journal=lambda: False, extension=self._extension(can_start=False, installed=False)), [])   # not GNOME: nothing to offer
 
     def test_one_password_for_everything_that_needs_it_and_only_a_plain_user_name(self):
-        from my_fedora_center import setup_check
-        gaps = setup_check.find_gaps(power_locked=lambda: False, journal=lambda: True, extension=self._extension())
+        from px_center import setup_check
+        gaps = setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: False, journal=lambda: True, extension=self._extension())
         step = setup_check.password_step([setup_check.Gap("power", "", "", "", True, False)] + gaps, user="sam.k")
         self.assertEqual(step.command[:3], ("pkexec", "/usr/bin/sh", "-c"))
-        self.assertIn("70-my-fedora-center-processor-power.rules", step.command[3]); self.assertIn("usermod -aG systemd-journal sam.k", step.command[3])
+        self.assertIn("70-px-center-processor-power.rules", step.command[3]); self.assertIn("usermod -aG systemd-journal sam.k", step.command[3])
         self.assertIsNone(setup_check.password_step(gaps, user="x; rm -rf /"))
         self.assertIsNone(setup_check.password_step([setup_check.Gap("extension", "", "", "", False, True)], user="a"))
 
     def test_journal_access_by_group(self):
-        from my_fedora_center import setup_check
+        from px_center import setup_check
         names = {1: "wheel", 2: "users", 3: "systemd-journal"}
         self.assertFalse(setup_check.journal_closed(lambda: [1], names.get)); self.assertFalse(setup_check.journal_closed(lambda: [3], names.get))
         self.assertTrue(setup_check.journal_closed(lambda: [2], names.get))
+
+
+
+class DriveSizeTests(unittest.TestCase):
+    def test_a_drive_whose_size_udisks_reports_as_zero_is_measured_by_the_kernel(self):
+        import tempfile
+        from pathlib import Path
+        from px_center.disk_health import kernel_size
+        with tempfile.TemporaryDirectory() as temporary:
+            block = Path(temporary) / "nvme0n1"; block.mkdir(); (block / "size").write_text("1953525168\n")
+            self.assertEqual(kernel_size("/dev/nvme0n1", Path(temporary)), 1953525168 * 512)   # a 1 TB drive
+            self.assertEqual(kernel_size("/dev/sdz", Path(temporary)), 0)
+
+
+
+class MigrationTests(unittest.TestCase):
+    def test_settings_and_history_come_over_once_and_the_old_ones_stay(self):
+        import tempfile
+        from pathlib import Path
+        from px_center import migration
+        with tempfile.TemporaryDirectory() as temporary:
+            config, state = Path(temporary) / "config", Path(temporary) / "state"
+            (config / "my-fedora-center").mkdir(parents=True); (config / "my-fedora-center" / "settings.json").write_text('{"x": 1}')
+            (state / "my-fedora-center").mkdir(parents=True); (state / "my-fedora-center" / "activity.sqlite3").write_text("db")
+            moved = migration.move_old_data(config, state)
+            self.assertEqual(len(moved), 2)
+            self.assertEqual((config / "px-center" / "settings.json").read_text(), '{"x": 1}'); self.assertTrue((state / "px-center" / "activity.sqlite3").exists())
+            self.assertTrue((config / "my-fedora-center" / "settings.json").exists())          # copied, not moved
+            (config / "px-center" / "settings.json").write_text('{"x": 2}')
+            self.assertEqual(migration.move_old_data(config, state), [])                          # once only: newer settings are never overwritten
+            self.assertEqual((config / "px-center" / "settings.json").read_text(), '{"x": 2}')
+
+    def test_the_old_install_is_found_and_services_that_were_on_come_back_under_the_new_name(self):
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from px_center import migration
+        with tempfile.TemporaryDirectory() as temporary:
+            data, config = Path(temporary) / "data", Path(temporary) / "config"
+            (data / "gnome-shell/extensions" / migration.OLD_EXTENSION).mkdir(parents=True)
+            units = config / "systemd/user"; units.mkdir(parents=True)
+            for name in ("my-fedora-center-remote.service", "my-fedora-center-usage-tracker.service"): (units / name).write_text("[Unit]\n")
+            found = migration.old_install(data, config)
+            self.assertIsNotNone(found["extension"]); self.assertEqual(sorted(unit.name for unit in found["units"]), ["my-fedora-center-remote.service", "my-fedora-center-usage-tracker.service"])
+            calls, restarted = [], []
+            def run(arguments):
+                calls.append(arguments)
+                if arguments[:3] == ["systemctl", "--user", "is-enabled"]: return SimpleNamespace(stdout="enabled\n" if "remote" in arguments[3] else "disabled\n")
+                if arguments[0] == "gio": Path(arguments[2]).rename(Path(temporary) / Path(arguments[2]).name)   # the trash, here
+                return SimpleNamespace(stdout="")
+            migration.remove_old(found, run=run, restart=restarted.extend)
+            self.assertEqual(restarted, ["my-fedora-center-remote.service"])                      # only what was on
+            self.assertEqual(migration.old_install(data, config), {"extension": None, "units": []})
+            self.assertIn(["gnome-extensions", "disable", migration.OLD_EXTENSION], calls)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,6 @@ for _name in ("XDG_CONFIG_HOME", "XDG_STATE_HOME"):  # settings and saved histor
 
 class IsolationTests(unittest.TestCase):
     def test_tests_use_a_throwaway_home(self):
-        from my_fedora_center.network_usage import state_directory
-        from my_fedora_center.settings import settings_path
+        from px_center.network_usage import state_directory
+        from px_center.settings import settings_path
         self.assertTrue(str(state_directory()).startswith(_HOME)); self.assertTrue(str(settings_path()).startswith(_HOME))

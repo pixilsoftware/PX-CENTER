@@ -23,7 +23,7 @@ def make_sys(root: Path) -> Path:
 
 class DriverReadingTests(unittest.TestCase):
     def test_only_parts_a_person_notices_are_judged(self):
-        from my_fedora_center.drivers import DriverReport, Kernels, outside_drivers, read_parts, summary
+        from px_center.drivers import DriverReport, Kernels, outside_drivers, read_parts, summary
         with tempfile.TemporaryDirectory() as folder:
             root = make_sys(Path(folder))
             names = {"0000:00:02.0": ("Intel Corporation", "Kaby Lake-R GT2 [UHD Graphics 620]"), "0000:01:00.0": ("NVIDIA Corporation", "GP108M [GeForce MX150]"),
@@ -41,7 +41,7 @@ class DriverReadingTests(unittest.TestCase):
             self.assertEqual(read_parts(Path(folder) / "nothing", {}), ()); self.assertIn("could not be listed", summary(DriverReport((), Kernels("x", ()), (), None)))
 
     def test_names_and_graphics_notes(self):
-        from my_fedora_center.drivers import GRAPHICS_NOTES, pci_names, tidy_name
+        from px_center.drivers import GRAPHICS_NOTES, pci_names, tidy_name
         self.assertEqual(tidy_name("Intel Corporation", "Wi-Fi 6 AX200"), "Intel Wi-Fi 6 AX200")
         self.assertEqual(tidy_name("Intel Corporation", "Kaby Lake-R GT2 [UHD Graphics 620]", True), "Intel UHD Graphics 620")
         self.assertEqual(tidy_name("Intel Corporation", "Odd [name [UHD Graphics 620]", True), "Intel UHD Graphics 620")   # the innermost everyday name
@@ -56,7 +56,7 @@ class DriverReadingTests(unittest.TestCase):
         self.assertIn("not offered from this app", GRAPHICS_NOTES["nouveau"])   # no NVIDIA installer is promised: it could not be tried on real hardware
 
     def test_kernels_are_compared_the_way_people_read_versions(self):
-        from my_fedora_center.drivers import read_kernels, version_key
+        from px_center.drivers import read_kernels, version_key
         self.assertGreater(version_key("7.2.13-200.fc44.x86_64"), version_key("7.2.9-201.fc44.x86_64"))
         listing = "7.2.9-201.fc44.x86_64\n7.2.13-200.fc44.x86_64\n7.3.3-200.fc44.x86_64\n"
         run = lambda arguments: subprocess.CompletedProcess(arguments, 0, listing, "")

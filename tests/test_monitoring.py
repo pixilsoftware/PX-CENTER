@@ -1,6 +1,6 @@
 import unittest
 
-from my_fedora_center.monitoring import RepeatingTimer
+from px_center.monitoring import RepeatingTimer
 
 
 class RepeatingTimerTests(unittest.TestCase):

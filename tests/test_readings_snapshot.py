@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from my_fedora_center import readings_snapshot as R
+from px_center import readings_snapshot as R
 
 
 def _write(root: Path, name: str, text: str, mode: int | None = None) -> Path:

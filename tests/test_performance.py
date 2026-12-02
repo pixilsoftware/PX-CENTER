@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 from pathlib import Path
 
-from my_fedora_center.performance import ProcessUse, top_processes
+from px_center.performance import ProcessUse, top_processes
 
 
 class PerformanceCollectorTests(unittest.TestCase):

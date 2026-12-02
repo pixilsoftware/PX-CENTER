@@ -3,7 +3,7 @@ import tempfile
 import threading
 import unittest
 
-from my_fedora_center.hardware import HardwareCollector
+from px_center.hardware import HardwareCollector
 
 
 class HardwareCollectorTests(unittest.TestCase):
@@ -46,7 +46,7 @@ class HardwareCollectorTests(unittest.TestCase):
             self.assertEqual(collector.thermals(), ())
 
     def test_a_plugged_in_phone_or_a_mouse_is_not_this_computers_battery(self):
-        from my_fedora_center.hardware import battery_power
+        from px_center.hardware import battery_power
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary); collector = self._collector(root); supplies = root / "sys" / "class" / "power_supply"
             phone = supplies / "apple_mfi_fastcharge_1-8"; phone.mkdir(parents=True)

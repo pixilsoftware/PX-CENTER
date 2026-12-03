@@ -1,5 +1,5 @@
 Name:           px-center
-Version:        0.5.0
+Version:        0.6.0
 Release:        1%{?dist}
 Summary:        See what needs attention on your Fedora computer
 License:        MIT
@@ -75,6 +75,14 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/gnome-shell/extensions/px-center@pixilsoftware.github.io/
 
 %changelog
+* Thu Dec 03 2026 Pixil Software <noreply@localhost> - 0.6.0-1
+- Network gains a Speed Test: download, upload, delay idle and busy, jitter and lost packets, with live charts and what
+  the connection is good for.
+- The sidebar folds to a narrow rail, with new icons; the account shows at the bottom. Mini View is removed.
+- The dashboard gains a system line, quick actions, and processor heat and graphics tiles.
+- Settings is split into tabs; PX-CENTER can open at login. The top bar can show the internet used this session.
+- Settings shows the version, with a button to check for and install a newer one.
+
 * Wed Dec 02 2026 Pixil Software <noreply@localhost> - 0.5.0-1
 - My Fedora Center is now PX-CENTER, by Pixil Software: new name, icon, app id, command (px-center) and top bar
   extension. Settings and history are moved over from the old name; the old extension and background services are

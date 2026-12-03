@@ -68,12 +68,19 @@ class Meaning(unittest.TestCase):
         self.assertEqual(S.watching(r).stars, 3); self.assertEqual(S.gaming(r).stars, 1); self.assertLessEqual(S.calls(r).stars, 2)
         self.assertTrue(S.headline(r).startswith("Enough for everyday use")); self.assertIn("Upload is the tighter one", S.headline(r))
         notes = S.quality_notes(r)
-        self.assertEqual(notes["loaded"][0], "bad"); self.assertIn("3×", notes["loaded"][1]); self.assertEqual(notes["loss"][0], "bad")
+        self.assertEqual(notes["loaded"][0], "bad"); self.assertIn("Up 307 ms", notes["loaded"][1]); self.assertEqual(notes["loss"][0], "bad")
 
     def test_a_good_line(self):
         r = self.result(download=200, upload=50, idle=12, loaded=15, jitter=2, loss=0)
         self.assertEqual([S.watching(r).stars, S.gaming(r).stars, S.calls(r).stars], [5, 5, 5])
         self.assertTrue(S.headline(r).startswith("Fast")); self.assertEqual({tone for tone, _note in S.quality_notes(r).values()}, {"good"})
+
+    def test_busy_delay_is_judged_by_the_milliseconds_added(self):
+        tone = lambda idle, loaded: S.quality_notes(self.result(idle=idle, loaded=loaded))["loaded"]
+        self.assertEqual(tone(11, 24)[0], "good"); self.assertIn("hardly noticed", tone(11, 24)[1])   # twice as much, but only 13 ms
+        self.assertEqual(tone(20, 22), ("good", "Stays steady when the line is used"))
+        self.assertEqual(tone(40, 110)[0], "caution"); self.assertEqual(tone(40, 200)[0], "bad")
+        self.assertEqual(tone(300, 400)[0], "good")   # a slow line that barely rises (under 1.5×) is steady
 
     def test_helpers(self):
         self.assertEqual(S.server_time("cfSpeedEdge;dur=4, cfSpeedWorker;dur=60"), 64)

@@ -1,60 +1,151 @@
-<p align="center"><img src="data/icons/io.github.pixilsoftware.PXCenter.svg" width="128" alt="PX-CENTER"></p>
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="PX-CENTER: your Fedora computer, at a glance" width="100%">
+</p>
 
-# PX-CENTER
+<p align="center">
+  <a href="https://github.com/pixilsoftware/PX-CENTER/releases/latest"><img src="https://img.shields.io/github/v/release/pixilsoftware/PX-CENTER?label=version&color=FDB900&style=for-the-badge" alt="Latest version"></a>
+  <img src="https://img.shields.io/badge/Fedora-44%20%7C%2045-51A2DA?style=for-the-badge&logo=fedora&logoColor=white" alt="Fedora 44 and 45">
+  <img src="https://img.shields.io/badge/GNOME-GTK%204%20%2B%20libadwaita-4A86CF?style=for-the-badge&logo=gnome&logoColor=white" alt="GTK 4 and libadwaita">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EC27E?style=for-the-badge" alt="MIT licence"></a>
+</p>
 
-A system center for Fedora, by Pixil Software. One window that tells you what needs attention on your computer and
-what its numbers mean, with live figures in the GNOME top bar and as desktop widgets.
+<h3 align="center">One clear window for everything your Fedora computer is doing.</h3>
 
-Everything is read on your computer without a password, and nothing is sent anywhere. Changes (installing updates,
-removing software, cleaning up, opening a firewall port) run only when you ask, after a window that lists exactly
-what will change, and system changes ask for your password.
+<p align="center">
+  Health, speed, updates, storage, sensors and more, explained in plain words.<br>
+  Free and open source. Nothing leaves your computer unless you ask.
+</p>
+
+<p align="center">
+  <a href="#install"><b>Install</b></a> ·
+  <a href="#what-you-get"><b>Features</b></a> ·
+  <a href="#safe-by-design"><b>Safe by design</b></a> ·
+  <a href="#privacy"><b>Privacy</b></a>
+</p>
+
+---
 
 ## Install
 
-On Fedora 44 or 45 with GNOME:
+On Fedora 44 or 45 with GNOME, one command:
 
 ```bash
 sudo dnf install https://github.com/pixilsoftware/PX-CENTER/releases/latest/download/px-center.rpm
 ```
 
-If that link does not resolve on your system, open the [latest release](https://github.com/pixilsoftware/PX-CENTER/releases/latest)
-and install the `.rpm` file it lists with `sudo dnf install ./<file>.rpm`.
-
 Then open **PX-CENTER** from the app menu. The first time, a small window lists anything Fedora keeps for you to
 allow (such as reading the processor's power) and sets up the top bar extension; log out and back in once for the top
 bar and the widgets.
 
-Upgrading is the same command. Uninstall with `sudo dnf remove px-center`.
+From then on, **Settings → This version → Check for Updates** brings in new versions. Uninstall with
+`sudo dnf remove px-center`.
 
-## What it shows
+<sub>If the link does not resolve on your system, open the [latest release](https://github.com/pixilsoftware/PX-CENTER/releases/latest)
+and install the `.rpm` file it lists with `sudo dnf install ./<file>.rpm`.</sub>
 
-- **Dashboard**: the processor, memory, drive and battery as rings coloured by how they stand, what may need
-  attention, live activity, temperatures, the busiest apps, data used per day and a week of history.
-- **Performance**: every device with its live chart, and apps grouped with their processes.
-- **Hardware & Battery, Sensors, Disk Health, Drivers**: the parts, their temperatures and limits, battery wear,
-  each drive's own health report, and the driver each part uses.
-- **Storage & Cleanup, Maintenance**: what takes the space, what can be freed safely, firmware updates, software
-  sources and codecs, new Fedora versions.
-- **System Updates, Installed Software**: updates with their security advisories, searching and installing apps
-  (Flatpak and Fedora packages), removing them, undoing a package change.
-- **Network, Security, Backup, Services, Startup, Diagnostics & Logs**: data used per network, the firewall and
-  who may change the system, dated backups to another drive, background services, startup time and the system log.
+## Why PX-CENTER
 
-Colour on every chart means one thing: **green** all is well, **orange** worth a look, **red** act now. Figures that
-carry no judgement (a size, a rate) use one calm neutral colour.
+- **Everything in one place.** No more jumping between System Monitor, Software, Disks, Settings and the terminal.
+- **Numbers that explain themselves.** Every figure says what it means: "47 °C below its limit", "Fine for online
+  play", "1 of these needs a restart".
+- **One colour language.** Green is fine, orange is worth a look, red needs you. Nothing else is coloured.
+- **Made for GNOME.** GTK 4 and libadwaita, light and dark, and a sidebar that folds away on small screens.
 
-## Top bar and desktop widgets
+## What you get
 
-A small GNOME Shell extension shows the figures you choose in the top bar and as widgets on your desktop. Choose
-what shows in **Settings** or from the top bar menu. Widgets snap to a grid; drag one onto another to swap them, and
-right-click a widget to switch between large and small.
+### A dashboard that tells you what matters
+
+The processor, memory, drive, battery, heat and graphics as live rings, what needs attention, quick actions, and a
+line about the computer itself. Choose and order the tiles you want.
+
+<p align="center"><img src="docs/screenshots/dashboard.png" alt="The dashboard" width="90%"></p>
+
+### An internet speed test, explained
+
+Download, upload, delay when the line is idle and when it is busy, jitter and lost packets, drawn live while the test
+runs. Then a verdict you can use: is this connection good for 4K, games and video calls? Every test is kept, so you
+can see your speed over time.
+
+<p align="center"><img src="docs/screenshots/speed.png" alt="The speed test" width="90%"></p>
+
+### Sensors, hardware and battery
+
+Every temperature against the part's own limit, processor power and clocks, a day of history, the parts inside your
+computer in plain words, and how worn the battery is.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/sensors.png" alt="Sensors"></td>
+    <td width="50%"><img src="docs/screenshots/hardware.png" alt="Hardware and battery"></td>
+  </tr>
+</table>
+
+### Updates and storage, without the terminal
+
+See every update with its security advisories and how much it downloads, then install all of them or only the ones
+you pick. Find what takes the space on your drive and free it safely.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/updates.png" alt="System updates"></td>
+    <td width="50%"><img src="docs/screenshots/storage.png" alt="Storage and cleanup"></td>
+  </tr>
+</table>
+
+### Live figures in the top bar
+
+A small GNOME Shell extension puts the figures you choose in the top bar (processor, memory, speed, the internet used
+this session and more) and as widgets on your desktop.
+
+<p align="center"><img src="docs/screenshots/top-bar.png" alt="Figures in the GNOME top bar" width="70%"></p>
+
+### Light or dark, wide or narrow
+
+It follows your GNOME style, and the sidebar folds to a slim rail (<kbd>F9</kbd>) so the page gets the room.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/dashboard-light.png" alt="Light style"></td>
+    <td width="50%"><img src="docs/screenshots/dashboard-folded.png" alt="The sidebar folded"></td>
+  </tr>
+</table>
+
+### And more
+
+| Page | What it does |
+| --- | --- |
+| **Performance** | Every device with its live chart, and apps grouped with their processes |
+| **Disk Health** | Each drive's own health report, in plain words |
+| **Drivers** | The driver each part uses |
+| **Maintenance** | Firmware updates, software sources, codecs, new Fedora versions |
+| **Installed Software** | Search, install and remove apps (Flatpak and Fedora packages), and undo a package change |
+| **Network** | Data used per network, connection details and a connection check |
+| **Security** | The firewall, and who may change the system |
+| **Backup** | Dated backups to another drive |
+| **Services, Startup, Diagnostics** | Background services, startup apps and time, and the system log |
+
+## Safe by design
+
+- **Reading never needs a password.** Every page works without one.
+- **Nothing changes by surprise.** Installing, removing, cleaning up or opening a firewall port runs only when you ask,
+  after a window that lists exactly what will change.
+- **What you saw is what runs.** If the change Fedora would make is no longer the one you were shown, it stops.
+- **System changes ask for your password**, through the same polkit window GNOME uses.
+
+## Privacy
+
+PX-CENTER contacts the internet only when you ask it to: checking for updates or firmware, looking for a new Fedora
+version (off unless turned on in Settings), searching for software, running a speed test (with Cloudflare's speed
+test servers) and checking for a new PX-CENTER (with GitHub). Optional features that record in the background
+(activity history, Wi-Fi data tracking, status for your own phone over Tailscale) are off until you turn them on, and
+keep their data in your home folder, readable only by you. There is no tracking and no account.
 
 ## When something looks wrong
 
 **Diagnostics & Logs → Save Problem Report** makes one file with a picture of every page, the system report, the
 app's own errors and the readings the hardware pages use. It leaves out your user name, computer name, addresses and
 serial numbers; the pictures may still show names you see on screen, so look through it before you send it. Nothing
-is sent by the app.
+is sent by the app. Then [open an issue](https://github.com/pixilsoftware/PX-CENTER/issues/new) and attach it.
 
 ## Build from source
 
@@ -82,13 +173,6 @@ Run the tests with:
 python3 -B -m unittest discover -s tests
 ```
 
-## Privacy
-
-PX-CENTER contacts the internet only when you ask it to: checking online for updates or firmware, looking for a new
-Fedora version (off unless turned on in Settings), and searching for software. Optional features that record in the
-background (activity history, Wi-Fi data tracking, status for your own phone over Tailscale) are off until you turn
-them on, and keep their data in your home folder, readable only by you.
-
 ## Beta
 
 PX-CENTER is in beta and still being tested. Use it at your own risk: Pixil Software is not responsible for any results or
@@ -100,3 +184,5 @@ MIT, © 2026 Pixil Software. See [LICENSE](LICENSE).
 
 The menu icons are from [Phosphor Icons](https://phosphoricons.com) (MIT, © 2023 Phosphor Icons); their licence is in
 `px_center/icons/LICENSE-phosphor.txt`.
+
+<p align="center"><br><img src="data/icons/io.github.pixilsoftware.PXCenter.svg" width="56" alt=""><br><sub>Made by <b>Pixil Software</b></sub></p>

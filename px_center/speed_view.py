@@ -244,7 +244,7 @@ class SpeedTestView(Gtk.Box):
         self.delay_chart.set_series([("Idle", "series1", at(r.idle_trace)), ("Busy", "series2", at(r.loaded_trace))])
         files = len(r.download_trace) + len(r.upload_trace)
         self.speed_caption.set_label(f"{files} files moved. Small ones never reach full speed, so the figure above is from the largest files.")
-        self.delay_caption.set_label("Solid: idle. Dashed: busy. On a steady connection the dashed line stays close to the solid one; far above it, the line chokes when used."
+        self.delay_caption.set_label("Solid: idle. Dashed: busy. On a steady connection the dashed line stays close to the solid one; far above it, calls and games lag whenever something downloads."
                                      if r.loaded_trace else "The delay while busy was not measured.")
         self.during.set_visible(True)
 

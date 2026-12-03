@@ -151,9 +151,15 @@ def quality_notes(r: Result) -> dict[str, tuple[str, str]]:
     if r.idle is not None:
         notes["idle"] = ("good" if r.idle < 50 else "caution" if r.idle < 120 else "bad", "How long a request takes to come back")
     if r.loaded is not None and r.idle:
-        rise = r.loaded / r.idle
-        notes["loaded"] = ("good" if rise < 1.5 else "caution" if rise < 3 else "bad",
-                           "Stays steady when the line is used" if rise < 1.5 else f"Rises {rise:.0f}× under load: the line chokes when it is used")
+        # Judged by the delay added while the line is busy, in ms (as bufferbloat grades are): a rise from 11 to 24 ms is
+        # twice as much but nobody notices it, while 40 to 200 ms makes calls lag.
+        added = max(0.0, r.loaded - r.idle)
+        if added < 30 or r.loaded / r.idle < 1.5:
+            notes["loaded"] = ("good", "Stays steady when the line is used" if added < 5 else f"Up {added:.0f} ms when the line is used: hardly noticed")
+        elif added < 100:
+            notes["loaded"] = ("caution", f"Up {added:.0f} ms when the line is used: calls may lag while something downloads")
+        else:
+            notes["loaded"] = ("bad", f"Up {added:.0f} ms when the line is used: the line chokes under load")
     if r.jitter is not None:
         notes["jitter"] = ("good" if r.jitter < 10 else "caution" if r.jitter < 30 else "bad", "How much the delay jumps around")
     if r.loss is not None:

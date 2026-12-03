@@ -10,6 +10,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from dataclasses import dataclass
 import json
+import os
 import re
 import socket
 import subprocess
@@ -57,7 +58,9 @@ class SpeedResult:
 
 
 def _run(arguments: list[str], timeout: float = 12) -> subprocess.CompletedProcess:
-    return subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, check=False)
+    # English output whatever the desktop's language: "% packet loss" is read from it.
+    return subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, check=False, stdin=subprocess.DEVNULL,
+                          env={**os.environ, "LC_ALL": "C.UTF-8"})
 
 
 def connection_kind(device: str) -> str:
@@ -78,13 +81,15 @@ def default_route(run: Run = _run) -> tuple[str, str] | None:
     return None
 
 
-def ping(address: str, run: Run = _run) -> tuple[float | None, int]:
-    """(average answer time in milliseconds or None, share of pings lost in percent) for three pings."""
-    if not ADDRESS.fullmatch(address): return None, 100
+def ping(address: str, run: Run = _run) -> tuple[float | None, int | None]:
+    """(average answer time in milliseconds or None, share of pings lost in percent) for three pings. The share is None
+    when nothing could be measured (no ping tool, an answer that cannot be read): that is not the same as all lost."""
+    if not ADDRESS.fullmatch(address): return None, None
     try: output = run(["ping", "-n", "-c", "3", "-W", "2", address]).stdout
+    except FileNotFoundError: return None, None
     except (OSError, subprocess.TimeoutExpired): return None, 100
     lost = re.search(r"(\d+)% packet loss", output or ""); times = re.search(r"= [\d.]+/([\d.]+)/", output or "")
-    return (float(times.group(1)) if times else None), (int(lost.group(1)) if lost else 100)
+    return (float(times.group(1)) if times else None), (int(lost.group(1)) if lost else None)
 
 
 def resolve(host: str = CHECK_HOST, timeout: float = 5) -> float | None:
@@ -121,25 +126,30 @@ def check_connection(run: Run = _run, look_up: Callable[[], float | None] = reso
     gateway, device = route
     steps = [CheckStep("Network", True, f"Connected through {connection_kind(device)}.")]
     router_ms, router_lost = ping(gateway, run)
-    router_ok = router_ms is not None and router_lost < 100
-    steps.append(CheckStep("Router", router_ok, f"Your router answers in {router_ms:.0f} ms." + (f" {router_lost}% of the test messages were lost." if router_lost else "")
-                           if router_ok else "Your router did not answer the test messages."))
+    router_ok = router_ms is not None and router_lost is not None and router_lost < 100
+    if router_lost is None and router_ms is None:   # not measured: never reported as a router that does not answer
+        steps.append(CheckStep("Router", None, "Not tried: the ping tool (package iputils) is not installed."))
+    else:
+        steps.append(CheckStep("Router", router_ok, f"Your router answers in {router_ms:.0f} ms." + (f" {router_lost}% of the test messages were lost." if router_lost else "")
+                               if router_ok else "Your router did not answer the test messages."))
     names_ms = look_up()
     steps.append(CheckStep("Names", names_ms is not None, f"Website names are looked up in {names_ms:.0f} ms." if names_ms is not None else "Website names could not be looked up."))
     if names_ms is None:
         steps.append(CheckStep("Websites", None, "Not tried, because names could not be looked up."))
         outside_ms, outside_lost = ping(FALLBACK_ADDRESS, run)
-        if outside_ms is not None and outside_lost < 100:
+        if outside_ms is not None and outside_lost is not None and outside_lost < 100:
             return ConnectionCheck(False, "The internet is reachable, but website names cannot be looked up.",
                                    "Restart your router. If it stays this way, the name service (DNS) of this network is not answering; your internet provider can help.", tuple(steps))
         if router_ok:
             return ConnectionCheck(False, "Your router is reachable, but the internet behind it is not.",
                                    "Restart your router. If that does not help, the problem is on your internet provider's side.", tuple(steps))
+        if router_lost is None and router_ms is None:
+            return ConnectionCheck(False, "Website names cannot be looked up.", "Restart your router. If it stays this way, your internet provider can help.", tuple(steps))
         return ConnectionCheck(False, "Your router is not answering.", "Move closer to the Wi-Fi or check the cable, then restart the router.", tuple(steps))
     page = load()
     if page == "ok":
         steps.append(CheckStep("Websites", True, "A test page loaded correctly."))
-        weak = router_ok and (router_ms > SLOW_ROUTER_MS or router_lost > 0)
+        weak = router_ok and (router_ms > SLOW_ROUTER_MS or (router_lost or 0) > 0)
         return ConnectionCheck(True, "The internet is working.",
                                "The link to your router is slow or losing messages: move closer to it, or use a cable." if weak else "", tuple(steps))
     if page == "portal":

@@ -374,15 +374,20 @@ export function connectionKind(name, root = '/sys/class/net') {
     return 'Wired';
 }
 
-function mainDrive() {
+function driveFrom(info) {
+    const size = info.get_attribute_uint64('filesystem::size');
+    const free = info.get_attribute_uint64('filesystem::free');
+    return size > 0 ? {usedPercent: 100 * (size - free) / size, free, size} : null;
+}
+
+// The main drive's space, asked without waiting: a slow or failing drive must never stall the screen, so the answer
+// arrives later and is shown at the next reading. done(drive or null) is called once.
+function mainDriveLater(cancellable, done) {
     try {
-        const info = Gio.File.new_for_path('/').query_filesystem_info('filesystem::size,filesystem::free', null);
-        const size = info.get_attribute_uint64('filesystem::size');
-        const free = info.get_attribute_uint64('filesystem::free');
-        return size > 0 ? {usedPercent: 100 * (size - free) / size, free, size} : null;
-    } catch {
-        return null;
-    }
+        Gio.File.new_for_path('/').query_filesystem_info_async('filesystem::size,filesystem::free', GLib.PRIORITY_LOW, cancellable, (file, result) => {
+            try { done(driveFrom(file.query_filesystem_info_finish(result))); } catch { done(null); }
+        });
+    } catch { done(null); }
 }
 
 // Internet used in this login session: what went in and out over the connection that carries the internet, added up
@@ -438,6 +443,7 @@ export class Sampler {
     stop() {
         if (this._scan) GLib.source_remove(this._scan);
         this._scan = 0;
+        this._driveAsk?.cancel(); this._driveAsk = null;
     }
 
     // wanted: the figures on screen ('cpu-basic' for the top bar, or widget names); null reads all.
@@ -469,7 +475,10 @@ export class Sampler {
                 }
             }
         }
-        if (want('storage') && (due(60) || !s.drive)) s.drive = mainDrive();
+        if (want('storage') && (due(60) || !s.drive) && !this._driveAsk) {
+            const ask = this._driveAsk = new Gio.Cancellable();
+            mainDriveLater(ask, drive => { if (this._driveAsk === ask) { this._driveAsk = null; if (drive) this.state.drive = drive; } });
+        }
         if (want('gpu')) {
             this._gpuCards ??= findGpus();
             s.gpus = this._gpuCards.map((card, index) => readGpu(card, s.gpus?.[index], now));

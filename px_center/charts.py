@@ -34,14 +34,6 @@ SERIES_ROLES = ("series1", "series2", "series3", "series4", "series5")
 # Chosen by the owner from four drawn directions ("A, rings"): a percentage is a ring that fills, bars are thick capsules,
 # both coloured by how near the figure is to its limit; lines are smooth with a soft fill and the present value at their
 # end; day columns are rounded with the newest day brought forward. The colours stay the app's own palette.
-LOOK = "apple"   # "classic" draws the charts as they were before; kept so the two can be compared
-def set_look(look: str) -> None:
-    global LOOK
-    LOOK = "apple" if look == "apple" else "classic"
-
-
-def apple() -> bool:
-    return LOOK == "apple"
 
 
 # How near a figure is to its limit, as a colour: fine, getting close, at the limit. The figure beside the bar or ring always
@@ -69,15 +61,15 @@ def tone_for(percent: float | None, warn: float = 75.0, bad: float = 90.0, low_i
 
 def grid_ink() -> float:
     """How strong the guide lines are: there to read a height against, not to be looked at."""
-    return 0.07 if apple() else 0.12
+    return 0.07
 
 
 def trace(cr, spots: list[tuple[float, float]], start: bool = True) -> None:
-    """Add the line through ``spots`` to the path. Classic: straight joins. Trial: a smooth curve that passes through every
-    reading and never rises above or dips below the readings next to it (so a curve cannot show a value that was not measured)."""
+    """Add the line through ``spots`` to the path: a smooth curve that passes through every reading and never rises above or
+    dips below the readings next to it (so a curve cannot show a value that was not measured). Two readings: a straight line."""
     if not spots: return
     (cr.move_to if start else cr.line_to)(*spots[0])
-    if not apple() or len(spots) < 3:
+    if len(spots) < 3:
         for spot in spots[1:]: cr.line_to(*spot)
         return
     count = len(spots); widths = [spots[i + 1][0] - spots[i][0] for i in range(count - 1)]
@@ -110,11 +102,10 @@ ROLE_TONE = {"series1": "neutral", "series2": "neutral", "series3": "muted1", "s
 
 def series_color(role: str) -> tuple[float, float, float]:
     dark = Adw.StyleManager.get_default().get_dark()
-    if apple():
-        role = ROLE_TONE.get(role, role)
-        if role in TONES: return _hex(TONES[role][1 if dark else 0])
-        if role in MUTED: return _hex(MUTED[role][1 if dark else 0])
-        if role == "neutral": return _hex(NEUTRAL[1 if dark else 0])
+    role = ROLE_TONE.get(role, role)
+    if role in TONES: return _hex(TONES[role][1 if dark else 0])
+    if role in MUTED: return _hex(MUTED[role][1 if dark else 0])
+    if role == "neutral": return _hex(NEUTRAL[1 if dark else 0])
     return _hex(PALETTE[dark][role])
 
 
@@ -130,7 +121,7 @@ def _rounded_rect(cr, x: float, y: float, width: float, height: float, radius: f
 
 def _fade(cr, color: tuple[float, float, float], x0: float, y0: float, x1: float, y1: float, start: float, end: float) -> None:
     """Set a linear fade of one colour as the source (from alpha `start` at x0,y0 to `end` at x1,y1)."""
-    if apple() and y0 == y1: start = end = 1.0   # a bar along its length is one plain colour; only the area under a line fades
+    if y0 == y1: start = end = 1.0   # a bar along its length is one plain colour; only the area under a line fades
     import cairo
     gradient = cairo.LinearGradient(x0, y0, x1, y1)
     gradient.add_color_stop_rgba(0, *color, start); gradient.add_color_stop_rgba(1, *color, end)
@@ -248,9 +239,9 @@ class Sparkline(Chart):
         red, green, blue = series_color("series1"); scale = self._scale()
         spots = [(width * place, height - 2 - (height - 4) * min(value, scale) / scale) for place, (_at, value) in zip(self._places(), self.points)]
         cr.move_to(spots[0][0], height); trace(cr, spots, start=False)
-        cr.line_to(spots[-1][0], height); cr.close_path(); _fade(cr, (red, green, blue), 0, 0, 0, height, 0.30, 0.0 if apple() else 0.02); cr.fill()
+        cr.line_to(spots[-1][0], height); cr.close_path(); _fade(cr, (red, green, blue), 0, 0, 0, height, 0.30, 0.0); cr.fill()
         trace(cr, spots)
-        cr.set_source_rgb(red, green, blue); cr.set_line_width(2.2 if apple() else 2); cr.set_line_join(1); cr.set_line_cap(1); cr.stroke()
+        cr.set_source_rgb(red, green, blue); cr.set_line_width(2.2); cr.set_line_join(1); cr.set_line_cap(1); cr.stroke()
 
     def tooltip_at(self, x, y, width, height):
         if len(self.points) < 2: return "Collecting readings…"
@@ -264,6 +255,7 @@ class TimeSeriesChart(Chart):
     direct-labeled at the line ends, with a crosshair."""
 
     LEFT, RIGHT, TOP, BOTTOM = 52, 150, 10, 24  # LEFT is a minimum; draw() widens it to fit the axis labels
+    _right_now = RIGHT   # RIGHT, or wider when an end label needs it (set by draw)
 
     def __init__(self, maximum: float | None = 100.0, formatter: Callable[[float], str] = lambda value: format_percent(value), height: int = 220) -> None:
         super().__init__(height)
@@ -273,7 +265,7 @@ class TimeSeriesChart(Chart):
 
     def line_color(self, role: str, points) -> tuple[float, float, float]:
         """A role of "level" (or a percentage chart's own lines) is coloured by where the newest reading stands; others by their role."""
-        if apple() and (role == "level" or (self.maximum == 100.0 and role in ("series1", "series2"))):
+        if (role == "level" or (self.maximum == 100.0 and role in ("series1", "series2"))):
             return tone_color(tone_for(points[-1][1] if points else None))
         return series_color(role)
 
@@ -292,7 +284,7 @@ class TimeSeriesChart(Chart):
 
     def _x(self, at: datetime, start: datetime, end: datetime, width: int) -> float:
         span = (end - start).total_seconds()
-        return self._left + (width - self._left - self.RIGHT) * (at - start).total_seconds() / span
+        return self._left + (width - self._left - self._right_now) * (at - start).total_seconds() / span
 
     def _scale(self) -> float:
         if self.maximum: return self.maximum
@@ -304,13 +296,16 @@ class TimeSeriesChart(Chart):
         return self.TOP + (height - self.TOP - self.BOTTOM) * (1 - max(0.0, min(scale, value)) / scale)
 
     def draw(self, cr, width, height):
-        plot_right = width - self.RIGHT
+        # Room on the right for the widest end-of-line pill ("Download 244 Mbit/s"), so none is cut at the card's edge.
+        pills = [self.create_pango_layout(f"{name} {self.formatter(points[-1][1])}").get_pixel_size()[0] + 34
+                 for name, _role, points in self.series if points]
+        self._right_now = max([self.RIGHT] + pills); plot_right = width - self._right_now
         scale = self._scale()
         widest = max(self.create_pango_layout(self.formatter(scale * fraction)).get_pixel_size()[0] for fraction in (0, 0.5, 1))
         self._left = max(self.LEFT, widest + 14)  # rate labels ("10.5 MB/s") are wider than percentages
         for fraction in (0, 0.5, 1):  # recessive grid with labels
             y = self._y(scale * fraction, height)
-            self.ink(cr, grid_ink() if fraction else (0.18 if apple() else 0.3)); cr.set_line_width(1); cr.move_to(self._left, round(y) + 0.5); cr.line_to(plot_right, round(y) + 0.5); cr.stroke()
+            self.ink(cr, grid_ink() if fraction else 0.18); cr.set_line_width(1); cr.move_to(self._left, round(y) + 0.5); cr.line_to(plot_right, round(y) + 0.5); cr.stroke()
             self.text(cr, self.formatter(scale * fraction), self._left - 8, y, align="right", valign="middle")
         bounds = self._range()
         if bounds is None:
@@ -326,7 +321,7 @@ class TimeSeriesChart(Chart):
         for name, role, points in self.series:
             if len(points) < 2: continue
             red, green, blue = self.line_color(role, points); cr.set_source_rgb(red, green, blue)
-            dashed = apple() and drawn > 0; drawn += 1   # several lines in the same colours: the second and later are dashed
+            dashed = drawn > 0; drawn += 1   # several lines in the same colours: the second and later are dashed
             segments = split_on_gaps(points, self.max_gap)
             # Time without readings (the page or the computer was not on) is crossed by a thin, faint line: the trend stays
             # one line to the eye, and the faintness says nothing was measured there. No area is filled under it.
@@ -342,38 +337,35 @@ class TimeSeriesChart(Chart):
                 spots = [(self._x(at, start, end, width), self._y(value, height)) for at, value in segment]
                 cr.move_to(spots[0][0], floor); trace(cr, spots, start=False)
                 cr.line_to(spots[-1][0], floor); cr.close_path()
-                _fade(cr, (red, green, blue), 0, self.TOP, 0, floor, (0.26 if single else 0.10) if apple() else 0.20, 0.0); cr.fill()
+                _fade(cr, (red, green, blue), 0, self.TOP, 0, floor, 0.26 if single else 0.10, 0.0); cr.fill()
                 cr.set_source_rgb(red, green, blue)
                 trace(cr, spots)
                 if dashed: cr.set_dash([7, 5])
                 cr.set_line_width(2.4); cr.set_line_join(1); cr.set_line_cap(1); cr.stroke(); cr.set_dash([])
             last_at, last = points[-1]
             label_y = self._y(last, height)
-            apart = 28 if apple() else 16   # a pill is taller than a line of text
+            apart = 28   # a pill is taller than a line of text
             step = -apart if label_y > (height - self.BOTTOM) - 24 else apart  # near the floor, move up so the label stays visible
             while any(abs(label_y - used) < apart for used in label_slots): label_y += step
             label_slots.append(label_y)
             cr.set_source_rgba(red, green, blue, 0.22); cr.arc(plot_right, self._y(last, height), 8, 0, 2 * math.pi); cr.fill()
             cr.set_source_rgb(red, green, blue); cr.arc(plot_right, self._y(last, height), 4, 0, 2 * math.pi); cr.fill()
-            if apple():   # the newest reading as a ringed dot
-                cr.set_source_rgba(1, 1, 1, 0.95); cr.set_line_width(1.6); cr.arc(plot_right, self._y(last, height), 4, 0, 2 * math.pi); cr.stroke()
-            if apple():
-                # The present value sits at the end of its own line, on a pill of the line's colour: which line a figure belongs to
-                # is read from the colour, with the name beside it.
-                layout = self.create_pango_layout(f"{name} {self.formatter(last)}"); wide, tall = layout.get_pixel_size()
-                _rounded_rect(cr, plot_right + 12, label_y - tall / 2 - 4, wide + 18, tall + 8, (tall + 8) / 2); cr.set_source_rgb(red, green, blue); cr.fill()
-                dark_text = 0.299 * red + 0.587 * green + 0.114 * blue > 0.62    # black on a light colour, white on a strong one
-                cr.set_source_rgba(*((0, 0, 0, 0.86) if dark_text else (1, 1, 1, 1))); cr.move_to(plot_right + 21, label_y - tall / 2); PangoCairo.show_layout(cr, layout)
-                continue
-            self.text(cr, f"{name} {self.formatter(last)}", plot_right + 10, label_y, valign="middle", alpha=0.85)
+            # the newest reading as a ringed dot
+            cr.set_source_rgba(1, 1, 1, 0.95); cr.set_line_width(1.6); cr.arc(plot_right, self._y(last, height), 4, 0, 2 * math.pi); cr.stroke()
+            # The present value sits at the end of its own line, on a pill of the line's colour: which line a figure belongs to
+            # is read from the colour, with the name beside it.
+            layout = self.create_pango_layout(f"{name} {self.formatter(last)}"); wide, tall = layout.get_pixel_size()
+            _rounded_rect(cr, plot_right + 12, label_y - tall / 2 - 4, wide + 18, tall + 8, (tall + 8) / 2); cr.set_source_rgb(red, green, blue); cr.fill()
+            dark_text = 0.299 * red + 0.587 * green + 0.114 * blue > 0.62    # black on a light colour, white on a strong one
+            cr.set_source_rgba(*((0, 0, 0, 0.86) if dark_text else (1, 1, 1, 1))); cr.move_to(plot_right + 21, label_y - tall / 2); PangoCairo.show_layout(cr, layout)
         if self.hover_x is not None and self._left <= self.hover_x <= plot_right:
             self.ink(cr, 0.35); cr.set_line_width(1); cr.move_to(round(self.hover_x) + 0.5, self.TOP); cr.line_to(round(self.hover_x) + 0.5, height - self.BOTTOM); cr.stroke()
 
     def tooltip_at(self, x, y, width, height):
         bounds = self._range()
-        if bounds is None or not (self._left <= x <= width - self.RIGHT): return None
+        if bounds is None or not (self._left <= x <= width - self._right_now): return None
         start, end = bounds
-        target = start + (end - start) * ((x - self._left) / max(1, width - self._left - self.RIGHT))
+        target = start + (end - start) * ((x - self._left) / max(1, width - self._left - self._right_now))
         parts = []
         for name, _role, points in self.series:
             if not points: continue
@@ -403,7 +395,6 @@ class ColumnChart(Chart):
         super().__init__(190)
         self.days: list[tuple[date, int | None]] = []; self.formatter = formatter
         self.reference: tuple[str, int] | None = None
-        self.reference_side = "right"
         self.level: Callable[[float], str | None] | None = None   # value -> "good"/"warn"/"bad"; None: every column counts as fine
 
     def set_days(self, days: list[tuple[date, int | None]], reference: tuple[str, int] | None = None) -> None:
@@ -424,9 +415,9 @@ class ColumnChart(Chart):
 
     def draw(self, cr, width, height):
         baseline = height - self.BOTTOM; plot_height = baseline - self.TOP
-        maximum = self._maximum() * (1.24 if apple() and len(self.days) <= 10 else 1.1)   # room above the tallest column for its figure
+        maximum = self._maximum() * (1.24 if len(self.days) <= 10 else 1.1)   # room above the tallest column for its figure
         if self.formatter(100).endswith("%"): maximum = min(maximum, 100.0)   # a share of the whole: the axis never promises more than all of it
-        elif apple(): maximum = nice_ceiling(maximum)   # round figures on the axis ("1.5 GB", "750 MB"), not "1.3 GB" and "635.8 MB"
+        else: maximum = nice_ceiling(maximum)   # round figures on the axis ("1.5 GB", "750 MB"), not "1.3 GB" and "635.8 MB"
         # The axis figures are measured, and the plot starts after the widest of them: a fixed margin cut "635.8 MB" to "35.8 MB".
         widest = max(self.create_pango_layout(self.formatter(int(maximum * fraction))).get_pixel_size()[0] for fraction in (0.5, 1.0))
         self._left = max(self.LEFT, widest + 14)
@@ -437,44 +428,35 @@ class ColumnChart(Chart):
             if recorded: self.text(cr, self.formatter(int(maximum * fraction)), self._left - 8, y, align="right", valign="middle")
         self.ink(cr, 0.3); cr.move_to(self._left, baseline + 0.5); cr.line_to(width - self.RIGHT, baseline + 0.5); cr.stroke()
         if not self.days: return
-        slot = self._slot(width); bar = max(2.0, slot - 2)  # 2px surface gap between adjacent bars
-        if apple(): bar = max(4.0, min(slot * 0.70, 44.0))   # separate columns with air between them, never slabs that touch
+        slot = self._slot(width); bar = max(4.0, min(slot * 0.70, 44.0))   # separate columns with air between them, never slabs that touch
         newest_recorded = max((index for index, (_day, value) in enumerate(self.days) if value is not None), default=None)
         red, green, blue = series_color("series1")
         hovered = int((self.hover_x - self._left) // slot) if self.hover_x is not None and self.hover_x >= self._left else None
         for index, (_day, value) in enumerate(self.days):
             x = self._left + index * slot + (slot - bar) / 2
             if value is None:
-                if apple(): self.ink(cr, 0.28); cr.arc(x + bar / 2, baseline - 4, 1.6, 0, 2 * math.pi); cr.fill(); continue   # no record: a small dot
-                self.ink(cr, 0.3); cr.set_line_width(1); cr.rectangle(x + bar / 2 - 1.5, baseline - 5.5, 3, 3); cr.stroke(); continue
+                self.ink(cr, 0.28); cr.arc(x + bar / 2, baseline - 4, 1.6, 0, 2 * math.pi); cr.fill(); continue   # no record: a small dot
             alpha = 1.0 if hovered in (None, index) else 0.55
             tall = max(2.0, plot_height * value / maximum)
-            if apple():
-                # On a chart of a few days (a week) the newest day is what the caption talks about: it is drawn at full strength
-                # with its figure, and the earlier days stand back. On a long chart every column counts the same.
-                few = len(self.days) <= 10; newest = index == newest_recorded
-                strength = alpha if not few else (1.0 if (hovered == index or (hovered is None and newest)) else 0.62)
-                red, green, blue = tone_color(self.level(value) if self.level else None)
-                cr.set_source_rgba(red, green, blue, strength); _top_rounded_column(cr, x, baseline, bar, tall, radius=min(bar / 2, 9)); cr.fill()
-                if few and (hovered == index or (hovered is None and newest)):
-                    foot = baseline - tall - 4   # the figure stands on its column, or just above the reference line when that would cross it
-                    if self.reference:
-                        line = baseline - plot_height * self.reference[1] / maximum
-                        if foot - 16 <= line <= foot + 2: foot = line - 4
-                    self.text(cr, self.formatter(value), x + bar / 2, foot, align="center", valign="bottom", alpha=0.95)
-                continue
-            _fade(cr, (red, green, blue), 0, baseline - tall, 0, baseline, alpha, alpha * 0.55); _top_rounded_column(cr, x, baseline, bar, tall); cr.fill()
+            # On a chart of a few days (a week) the newest day is what the caption talks about: it is drawn at full strength
+            # with its figure, and the earlier days stand back. On a long chart every column counts the same.
+            few = len(self.days) <= 10; newest = index == newest_recorded
+            strength = alpha if not few else (1.0 if (hovered == index or (hovered is None and newest)) else 0.62)
+            red, green, blue = tone_color(self.level(value) if self.level else None)
+            cr.set_source_rgba(red, green, blue, strength); _top_rounded_column(cr, x, baseline, bar, tall, radius=min(bar / 2, 9)); cr.fill()
+            if few and (hovered == index or (hovered is None and newest)):
+                foot = baseline - tall - 4   # the figure stands on its column, or just above the reference line when that would cross it
+                if self.reference:
+                    line = baseline - plot_height * self.reference[1] / maximum
+                    if foot - 16 <= line <= foot + 2: foot = line - 4
+                self.text(cr, self.formatter(value), x + bar / 2, foot, align="center", valign="bottom", alpha=0.95)
         if self.reference:
             label, limit = self.reference; y = baseline - plot_height * limit / maximum
             self.ink(cr, 0.55); cr.set_line_width(1); cr.set_dash([4, 3]); cr.move_to(self._left, round(y) + 0.5); cr.line_to(width - self.RIGHT, round(y) + 0.5); cr.stroke(); cr.set_dash([])
-            # The label sits where the columns are usually short: at the right by default, at the left when today (the last column) is the tall one.
-            if apple():
-                # Named beside the axis, where no column or figure stands; left out when it would sit on an axis figure
-                # (the caption under the chart gives the typical day in words either way).
-                if all(abs(y - (baseline - plot_height * fraction)) > 13 for fraction in (0.5, 1.0)) and baseline - y > 13:
-                    self.text(cr, label.split()[0].lower(), self._left - 8, y, align="right", valign="middle", alpha=0.8)
-            elif self.reference_side == "left": self.text(cr, label, self._left + 4, y - 2, align="left", valign="bottom")
-            else: self.text(cr, label, width - self.RIGHT, y - 2, align="right", valign="bottom")
+            # Named beside the axis, where no column or figure stands; left out when it would sit on an axis figure
+            # (the caption under the chart gives the typical day in words either way).
+            if all(abs(y - (baseline - plot_height * fraction)) > 13 for fraction in (0.5, 1.0)) and baseline - y > 13:
+                self.text(cr, label.split()[0].lower(), self._left - 8, y, align="right", valign="middle", alpha=0.8)
         last = len(self.days) - 1
         for index in sorted({0, len(self.days) // 2, last}):
             day = self.days[index][0]
@@ -494,7 +476,7 @@ class MeterBar(Chart):
     """One ratio against its whole: neutral track, one-hue fill with a rounded data end."""
 
     def __init__(self, height: int = 8) -> None:
-        if apple() and height == 8: height = 12   # a capsule thick enough to read as a quantity, not as a rule
+        if height == 8: height = 12   # a capsule thick enough to read as a quantity, not as a rule
         super().__init__(height); self.set_size_request(24, height)
         self.fraction: float | None = None; self.description = ""; self.warn = False   # warn: drawn in the second colour (near a limit)
         self.tone: str | None = None   # "good", "warn" or "bad": how near its limit; None for a quantity that has no limit
@@ -507,7 +489,7 @@ class MeterBar(Chart):
         self.ink(cr, 0.14); _rounded_rect(cr, 0, 0, width, height, height / 2); cr.fill()
         if self.fraction:
             color = series_color("series2" if self.warn else "series1"); filled = max(height, width * self.fraction)
-            if apple(): color = tone_color(self.tone or ("warn" if self.warn else None))
+            color = tone_color(self.tone or ("warn" if self.warn else None))
             _fade(cr, color, 0, 0, filled, 0, 0.62, 1.0); _rounded_rect(cr, 0, 0, filled, height, height / 2); cr.fill()
 
     def tooltip_at(self, x, y, width, height):
@@ -562,7 +544,7 @@ class SegmentedBar(Chart):
 
     def draw(self, cr, width, height):
         if not self.total: return
-        cr.save(); _rounded_rect(cr, 0, 0, width, height, height / 2 if apple() else 9); cr.clip()
+        cr.save(); _rounded_rect(cr, 0, 0, width, height, height / 2); cr.clip()
         for (x, span), (_label, _value, role) in zip(self._spans(width), self.parts):
             if span <= 0: continue
             if role is None: self.ink(cr, 0.14)
@@ -678,13 +660,13 @@ class RangeMeter(Chart):
         return self.value is not None and self.limit is not None and self.value >= self.limit - self.WARN_MARGIN
 
     def draw(self, cr, width: int, height: int) -> None:
-        bar = 10 if apple() else 8; y = (height - bar) / 2
+        bar = 10; y = (height - bar) / 2
         x_of = lambda value: width * max(0.0, min(1.0, value / self.scale)) if self.scale else 0
         self.ink(cr, 0.10); _rounded_rect(cr, 0, y, width, bar, bar / 2); cr.fill()
         role = "series2" if self.warn() else "series1"; colour = series_color(role)
-        if apple():   # coloured by the room left to the part's own limit, or to the top of the scale where it reports none
-            room = (self.limit if self.limit else self.scale) - (self.value or 0.0)
-            colour = tone_color(None if self.value is None else "bad" if room <= self.WARN_MARGIN else "warn" if room <= 2.5 * self.WARN_MARGIN else "good")
+        # coloured by the room left to the part's own limit, or to the top of the scale where it reports none
+        room = (self.limit if self.limit else self.scale) - (self.value or 0.0)
+        colour = tone_color(None if self.value is None else "bad" if room <= self.WARN_MARGIN else "warn" if room <= 2.5 * self.WARN_MARGIN else "good")
         if self.low is not None and self.high is not None and self.high > self.low:
             cr.set_source_rgba(*colour, 0.30); _rounded_rect(cr, x_of(self.low), y, max(2, x_of(self.high) - x_of(self.low)), bar, bar / 2); cr.fill()
         if self.value is not None:

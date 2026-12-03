@@ -47,12 +47,6 @@ def _load(path: Path) -> GLib.KeyFile:
     return key_file
 
 
-def _managed(path: Path) -> bool | None:
-    try: return _load(path).get_boolean("Desktop Entry", MANAGED)
-    except GLib.Error: return False
-    except OSError: return None
-
-
 def _write(key_file: GLib.KeyFile, target: Path) -> None:
     folder = target.parent
     if folder.is_symlink(): raise OSError("the startup folder is a link to another place")

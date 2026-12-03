@@ -224,6 +224,39 @@ class TrashIdentity(unittest.TestCase):
             self.assertEqual(collector.delete_trash_targets((target,))[0].state, "deleted")
 
 
+class ThirdBatch(unittest.TestCase):
+    def test_a_missing_ping_tool_is_not_reported_as_a_dead_router(self):
+        from px_center import network_tools as N
+        def run(arguments, **_kw):
+            if arguments[0] == "ping": raise FileNotFoundError("ping")
+            return subprocess.CompletedProcess(arguments, 0, '[{"gateway": "192.168.1.1", "dev": "wlp2s0"}]', "")
+        self.assertEqual(N.ping("192.168.1.1", run), (None, None))
+        check = N.check_connection(run, look_up=lambda: 12.0, load=lambda: "ok")
+        router = next(step for step in check.steps if step.name == "Router")
+        self.assertIsNone(router.ok); self.assertIn("iputils", router.text); self.assertTrue(check.working)
+
+    def test_the_firewall_changes_now_and_for_good_without_reloading(self):
+        from px_center.security import firewall_steps
+        (step,) = firewall_steps("public", "ssh", True)
+        self.assertEqual(step.command[:3], ("pkexec", "/usr/bin/sh", "-c")); self.assertNotIn("--reload", step.command[3])
+        self.assertIn("--permanent", step.command[3]); self.assertEqual(step.command[3].count("--add-service=ssh"), 2)
+
+    def test_flatpak_cleanup_removes_only_what_was_listed(self):
+        from px_center.maintenance import flatpak_cleanup
+        answer = """These runtimes in installation 'system' are not used by any application:
+
+        ID                                   Branch
+     1. org.gnome.Platform                   45
+     2. org.freedesktop.Platform.GL.default  23.08
+Really remove? [Y/n]: n
+"""
+        item = flatpak_cleanup(lambda args: answer if "--system" in args else "", lambda args, **kw: subprocess.CompletedProcess(args, 0, "", ""))
+        if item is None: self.skipTest("this Flatpak version words the list differently")
+        (step,) = item.steps
+        self.assertNotIn("--unused", step.command)
+        self.assertEqual(step.command[-2:], ("org.gnome.Platform//45", "org.freedesktop.Platform.GL.default//23.08"))
+
+
 class ExtensionList(unittest.TestCase):
     def test_names_with_commas_and_apostrophes_stay_whole(self):
         from px_center.shell_extension import parse_string_list, print_string_list

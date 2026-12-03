@@ -370,7 +370,7 @@ class DashboardView(Gtk.ScrolledWindow):
         self.week_metric.connect("notify::selected", lambda *_args: self._show_week(self._readings))
         card, _header = _card("This week, day by day", make_insight_meta("Daily figures · kept for 7 days"))
         row = Gtk.Box(); row.append(self.week_metric); card.append(row)
-        self.week_chart = ColumnChart(lambda value: f"{value}%"); self.week_chart.reference_side = "left"; card.append(self.week_chart)
+        self.week_chart = ColumnChart(lambda value: f"{value}%"); card.append(self.week_chart)
         self.week_caption = _caption(); self.week_caption.set_label("Reading the saved history…"); card.append(self.week_caption)
         return card
 

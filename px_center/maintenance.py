@@ -164,6 +164,9 @@ def parse_unused(text: str) -> list[tuple[str, str]]:
     return [match.groups() for line in (text or "").splitlines() if (match := _UNUSED_ROW.match(line))]
 
 
+FLATPAK_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")   # a runtime's name or branch, never an option
+
+
 def flatpak_cleanup(ask: Callable[[list[str]], str] | None = None, run: Run = _run) -> CleanupItem | None:
     """Runtimes no app uses, exactly as Flatpak decides: it is asked and answered "no", so the
     list is Flatpak's own and nothing is removed while reading it."""
@@ -181,9 +184,16 @@ def flatpak_cleanup(ask: Callable[[list[str]], str] | None = None, run: Run = _r
     for line in (listing.stdout if listing else "").splitlines():
         fields = line.split("\t")
         if len(fields) >= 2: sizes[(fields[0].split("/")[0], fields[0].split("/")[-1])] = parse_size(fields[1]) or 0
+    # Only the components that were listed, by name: "--unused" would work the list out again when it runs, and could
+    # remove something that became unused after the person looked. Flatpak itself refuses one an app needs again.
+    found = {installation: [row for row in installation_rows if FLATPAK_PART.fullmatch(row[0]) and FLATPAK_PART.fullmatch(row[1])]
+             for installation, installation_rows in found.items()}
+    found = {installation: installation_rows for installation, installation_rows in found.items() if installation_rows}
+    if not found: return None
     rows = [row for installation_rows in found.values() for row in installation_rows]
     steps = tuple(Step(f"Remove unused app components ({'yours' if installation == '--user' else 'system-wide'})",
-                       ("flatpak", "uninstall", "--unused", installation, "--noninteractive", "--assumeyes"), done="Removed.") for installation in found)
+                       ("flatpak", "uninstall", installation, "--noninteractive", "--assumeyes", "--", *(f"{name}//{branch}" for name, branch in installation_rows)),
+                       done="Removed.") for installation, installation_rows in found.items())
     return CleanupItem("flatpak", f"{plural(len(rows), 'shared app component')} no app uses", "Flatpak runtimes: shared parts left behind by apps that were removed or moved to a newer version.",
                        sum(sizes.get(row, 0) for row in rows), tuple(f"{name} {branch}" for name, branch in rows), steps)
 

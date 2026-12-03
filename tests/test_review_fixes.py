@@ -444,7 +444,7 @@ class ConnectionCheckTests(unittest.TestCase):
         def run(arguments, timeout=12):
             import subprocess
             calls.append(arguments); return subprocess.CompletedProcess(arguments, 0, '[{"gateway":"10.0.0.1; rm -rf /","dev":"eth0"}]', "")
-        self.assertIsNone(default_route(run)); self.assertEqual(ping("example.com; reboot", run), (None, 100)); self.assertEqual(len(calls), 1)   # an odd address is never passed on
+        self.assertIsNone(default_route(run)); self.assertEqual(ping("example.com; reboot", run), (None, None)); self.assertEqual(len(calls), 1)   # an odd address is never passed on
         self.assertEqual([connection_kind(name) for name in ("wlp2s0", "enp0s31f6", "tailscale0", "weird0")], ["Wi-Fi", "a network cable", "a VPN", "weird0"])
         self.assertLessEqual(SPEED_BYTES, 10_000_000)   # a phone hotspot must not be drained by a measurement
         clock = iter(range(0, 100))

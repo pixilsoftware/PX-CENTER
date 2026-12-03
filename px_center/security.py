@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 from typing import Callable
 import xml.etree.ElementTree as ElementTree
@@ -143,9 +144,12 @@ def firewall_steps(zone: str, service: str, allow: bool) -> list[Step]:
     """The commands that allow or block one kind of incoming connection, for good. Raises ValueError for anything not on the list."""
     if service not in SERVICES or not ZONE.fullmatch(zone): raise ValueError("not a connection that can be changed here")
     title = SERVICES[service][0]
-    change = ("firewall-cmd", "--permanent", f"--zone={zone}", ("--add-service=" if allow else "--remove-service=") + service)
-    return [Step(f"{'Allow' if allow else 'Block'}: {title}", change, stop_on_failure=True, done="Saved."),
-            Step("Apply the change now", ("firewall-cmd", "--reload"), done="The firewall uses the new setting.")]
+    # One password for both: the rule now (runtime) and for good (permanent). No "--reload", which would also drop rules
+    # that other programs added for now only. Through pkexec, so a refused password is recognised like everywhere else.
+    word = shlex.quote(("--add-service=" if allow else "--remove-service=") + service); where = shlex.quote(f"--zone={zone}")
+    script = f"/usr/bin/firewall-cmd {where} {word} && /usr/bin/firewall-cmd --permanent {where} {word}"
+    return [Step(f"{'Allow' if allow else 'Block'}: {title}", ("pkexec", "/usr/bin/sh", "-c", script), stop_on_failure=True,
+                 done="Saved: the firewall uses it now and after every restart.")]
 
 
 def firewall_on_step() -> Step:

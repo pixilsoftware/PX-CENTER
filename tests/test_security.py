@@ -97,9 +97,10 @@ class FirewallChangeTests(unittest.TestCase):
     def test_only_listed_connections_can_be_changed_and_the_commands_are_exact(self):
         from px_center.security import OTHER_SERVICES, SERVICES, firewall_on_step, firewall_steps
         allow = firewall_steps("FedoraWorkstation", "ssh", True)
-        self.assertEqual([step.command for step in allow], [("firewall-cmd", "--permanent", "--zone=FedoraWorkstation", "--add-service=ssh"), ("firewall-cmd", "--reload")])
-        self.assertTrue(allow[0].stop_on_failure)   # nothing is reloaded if the change itself was refused
-        self.assertEqual(firewall_steps("public", "samba", False)[0].command, ("firewall-cmd", "--permanent", "--zone=public", "--remove-service=samba"))
+        self.assertEqual([step.command for step in allow], [("pkexec", "/usr/bin/sh", "-c", "/usr/bin/firewall-cmd --zone=FedoraWorkstation --add-service=ssh && "
+                                                                                      "/usr/bin/firewall-cmd --permanent --zone=FedoraWorkstation --add-service=ssh")])
+        self.assertTrue(allow[0].stop_on_failure); self.assertNotIn("--reload", allow[0].command[3])   # a reload would drop other programs' rules
+        self.assertEqual(firewall_steps("public", "samba", False)[0].command[3], "/usr/bin/firewall-cmd --zone=public --remove-service=samba && /usr/bin/firewall-cmd --permanent --zone=public --remove-service=samba")
         for zone, service in (("public", "dhcpv6-client"), ("public", "--panic-on"), ("zone; reboot", "ssh"), ("", "ssh"), ("public", "anything")):
             with self.assertRaises(ValueError): firewall_steps(zone, service, False)
         self.assertFalse(set(SERVICES) & set(OTHER_SERVICES)); self.assertIn("dhcpv6-client", OTHER_SERVICES)   # the connection that keeps the computer online is never offered

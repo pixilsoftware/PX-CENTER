@@ -21,6 +21,8 @@ Requires:       libadwaita
 Requires:       systemd
 Requires:       iproute
 Requires:       pciutils
+# The connection check and the speed test count lost packets with ping.
+Requires:       iputils
 # Updates, cleanup, repositories and removal; system changes ask for a password through polkit.
 Requires:       dnf5
 Requires:       polkit
@@ -34,6 +36,11 @@ Recommends:     udisks2
 Recommends:     smartmontools
 # The optional top bar and desktop widgets are a GNOME Shell extension.
 Recommends:     gnome-shell
+# The Security page reads and changes the firewall; Backup copies with rsync. Both say so when missing.
+Recommends:     firewalld
+Recommends:     rsync
+# Checking RPM Fusion's setup packages against the keys Fedora ships for it.
+Recommends:     distribution-gpg-keys
 
 %description
 A local system center for Fedora: what may need attention, live performance per

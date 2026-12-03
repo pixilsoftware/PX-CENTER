@@ -14,13 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install what the app and its tests need
-        run: dnf5 -y -q install python3 python3-gobject python3-rpm gtk4 libadwaita gjs mutter desktop-file-utils libappstream-glib dbus-daemon iputils
+        run: dnf5 -y -q install python3 python3-gobject python3-rpm gtk4 libadwaita gjs xorg-x11-server-Xvfb desktop-file-utils libappstream-glib dbus-daemon dbus-tools iputils
       - name: Run the tests on a hidden display
+        env:
+          GDK_BACKEND: x11
+          GTK_USE_PORTAL: "0"
+          NO_AT_BRIDGE: "1"
         run: |
-          dbus-run-session -- bash -c '
-            mutter --headless --wayland --no-x11 --virtual-monitor 1280x800 --wayland-display px-tests >/dev/null 2>&1 &
-            sleep 3
-            WAYLAND_DISPLAY=px-tests GDK_BACKEND=wayland python3 -B -m unittest discover -s tests'
+          export XDG_RUNTIME_DIR=$(mktemp -d); chmod 700 "$XDG_RUNTIME_DIR"
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- python3 -B -m unittest discover -s tests
       - name: Check the desktop file and the app's description
         run: |
           desktop-file-validate data/io.github.pixilsoftware.PXCenter.desktop

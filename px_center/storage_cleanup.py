@@ -40,6 +40,8 @@ class DetailItem:
     detail: str = ""
     device: int | None = None
     inode: int | None = None
+    modified_ns: int | None = None   # with the inode and size, says it is still the same file: an inode number
+    changed_ns: int | None = None    # is reused at once when a file is deleted and another made
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,8 @@ class TrashTarget:
     device: int
     inode: int
     size_bytes: int
+    modified_ns: int | None = None
+    changed_ns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -204,7 +208,7 @@ class StorageCollector:
                         items.append(DetailItem(entry.name, Path(entry.path), "Symbolic link", None, "partial", "A shortcut to another place; not measured.", info.st_dev, info.st_ino))
                         partial = partial or kind_of is None; continue   # while exploring, a shortcut is not a gap: it takes no space itself
                     if stat.S_ISREG(info.st_mode):
-                        items.append(DetailItem(entry.name, Path(entry.path), "File", info.st_size, "ready", "", info.st_dev, info.st_ino))
+                        items.append(DetailItem(entry.name, Path(entry.path), "File", info.st_size, "ready", "", info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns))
                     elif stat.S_ISDIR(info.st_mode):
                         place = "here" if info.st_dev == root_info.st_dev else kind_of(Path(entry.path)) if kind_of else "other"
                         if place == "none":   # /proc, /sys, /run…: nothing on the drive, so nothing is missing from the total
@@ -269,7 +273,7 @@ class StorageCollector:
         if review.root != trash_root:
             return ()
         return tuple(
-            TrashTarget(item.name, item.device, item.inode, item.bytes_used)
+            TrashTarget(item.name, item.device, item.inode, item.bytes_used, item.modified_ns, item.changed_ns)
             for item in review.items
             if item.item_type == "File" and item.state == "ready" and item.device is not None
             and item.inode is not None and item.bytes_used is not None and item.path.parent == trash_root
@@ -313,7 +317,9 @@ class StorageCollector:
         except OSError as error:
             return DeletionResult(target.name, "failed", f"Could not revalidate item: {error}.")
         if (not stat.S_ISREG(current.st_mode) or current.st_dev != root_device
-                or current.st_dev != target.device or current.st_ino != target.inode):
+                or current.st_dev != target.device or current.st_ino != target.inode or current.st_size != target.size_bytes
+                or (target.modified_ns is not None and current.st_mtime_ns != target.modified_ns)
+                or (target.changed_ns is not None and current.st_ctime_ns != target.changed_ns)):
             return DeletionResult(target.name, "skipped", "Item changed, is not a regular local Trash file, or is no longer eligible.")
         try:
             os.unlink(target.name, dir_fd=root_fd)

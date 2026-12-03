@@ -210,6 +210,20 @@ class Backups(unittest.TestCase):
             target.mkdir(); self.assertEqual(free_target(target).name, "Documents (2)")
 
 
+class TrashIdentity(unittest.TestCase):
+    def test_a_reused_inode_number_is_not_taken_for_the_same_file(self):
+        from dataclasses import replace
+        from px_center.storage_cleanup import StorageCollector
+        with tempfile.TemporaryDirectory() as temporary, mock.patch.dict(os.environ, {"XDG_DATA_HOME": str(Path(temporary) / ".local" / "share")}):
+            files = Path(temporary) / ".local" / "share" / "Trash" / "files"; files.mkdir(parents=True); (files / "a").write_bytes(b"old")
+            collector = StorageCollector(home=Path(temporary)); target = collector.trash_targets(collector.review_trash())[0]
+            # Same name, device, inode and size, as after a delete and re-create on a file system that reuses inodes at once:
+            # only the times differ, and that is enough to leave it alone.
+            self.assertEqual(collector.delete_trash_targets((replace(target, changed_ns=target.changed_ns - 1),))[0].state, "skipped")
+            self.assertTrue((files / "a").exists())
+            self.assertEqual(collector.delete_trash_targets((target,))[0].state, "deleted")
+
+
 class ExtensionList(unittest.TestCase):
     def test_names_with_commas_and_apostrophes_stay_whole(self):
         from px_center.shell_extension import parse_string_list, print_string_list

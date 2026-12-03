@@ -24,12 +24,14 @@ OWN_REASON = "This service belongs to PX-CENTER. Turn it on or off in Settings i
 # action -> (button, question, what it means, title while it runs, what success means, asks first?)
 ACTIONS = {
     "start": ("Start", "Start {name}?", "The service starts running now.", "Starting {name}", "Started.", False),
-    "stop": ("Stop", "Stop {name}?", "The service stops now. Whatever relies on it stops working until it is started again or the computer restarts.", "Stopping {name}", "Stopped.", True),
+    "stop": ("Stop", "Stop {name}?", "The service stops now. Whatever relies on it stops working until it is started again or the computer restarts. "
+             "If you are not sure what it does, leave it as it is.", "Stopping {name}", "Stopped.", True),
     "restart": ("Restart", "Restart {name}?", "The service stops and starts again. Anything using it is interrupted for a moment.", "Restarting {name}", "Restarted.", True),
     "enable": ("Start with the Computer", "Start {name} with the computer?", "It will start by itself each time the computer starts. It is not started now.",
                "Turning on {name} at startup", "It now starts with the computer.", False),
     "disable": ("Do Not Start with the Computer", "Stop {name} from starting with the computer?",
-                "It will no longer start by itself when the computer starts. If it is running now, it keeps running until you stop it or restart.",
+                "It will no longer start by itself when the computer starts. If it is running now, it keeps running until you stop it or restart. "
+                "If you are not sure what it does, leave it as it is: some services are needed for sound, printing, the network or signing in.",
                 "Turning off {name} at startup", "It no longer starts with the computer.", True),
 }
 

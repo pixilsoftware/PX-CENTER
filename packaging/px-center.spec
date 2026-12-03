@@ -1,5 +1,5 @@
 Name:           px-center
-Version:        0.6.1
+Version:        0.6.2
 Release:        1%{?dist}
 Summary:        See what needs attention on your Fedora computer
 License:        MIT
@@ -75,6 +75,13 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/gnome-shell/extensions/px-center@pixilsoftware.github.io/
 
 %changelog
+* Thu Dec 03 2026 Pixil Software <noreply@localhost> - 0.6.2-1
+- Processor power is no longer part of the first-run window's Allow All; it is offered only on the Sensors page, with a
+  plain warning about the known attack it opens the door to.
+- Installing firmware, installing a new Fedora version and undoing a package change now need a tick saying what they
+  risk; stopping or disabling a service says to leave it alone when unsure.
+- Problem reports say never to post them publicly.
+
 * Thu Dec 03 2026 Pixil Software <noreply@localhost> - 0.6.1-1
 - Terms of use are asked once on first start and shown again in Settings.
 - The speed test judges a busy line by the delay it adds, so a small rise is no longer called choking.

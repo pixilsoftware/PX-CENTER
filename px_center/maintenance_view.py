@@ -16,7 +16,7 @@ from px_center.maintenance import (CleanupItem, RemovalPreview, removal_preview,
 from px_center.charts import MeterList
 from px_center.text import plural
 from px_center.storage_cleanup import format_bytes
-from px_center.task_panel import CHANGES, make_outside_banner, refuse_if_busy, TaskPanel, confirm, notice
+from px_center.task_panel import BACKED_UP, CHANGES, KEEP_POWER, make_outside_banner, refuse_if_busy, TaskPanel, confirm, notice
 
 
 def _clear(widget: Gtk.Widget) -> None:
@@ -161,11 +161,12 @@ class MaintenanceView(Gtk.ScrolledWindow):
     def _ask_firmware(self, update: FirmwareUpdate) -> None:
         problem = power_problem()
         if problem: notice(self, "Plug in the computer first", problem); return
-        body = (f"{update.name} goes from {update.current} to {update.available}. You may be asked for your password. "
+        body = (f"{update.name} goes from {update.current} to {update.available}. The firmware comes from the device's maker, through Fedora's "
+                "firmware service (fwupd). You may be asked for your password. "
                 + ("It finishes during the next restart: keep the computer plugged in and do not turn it off while it restarts." if update.needs_reboot else "Keep the computer plugged in until it finishes."))
         confirm(self, f"Install firmware for {update.name}?", body, "Install",
                 lambda: self.task.run(f"Installing firmware for {update.name}", [firmware_install_step(update)], lambda _r: self.load(),
-                                      "firmware.log", restart_when=lambda result: result.ok and update.needs_reboot))
+                                      "firmware.log", restart_when=lambda result: result.ok and update.needs_reboot), destructive=True, require=KEEP_POWER)
 
     # ---- cleanup --------------------------------------------------------------------------
     def _show_cleanup(self, items: list[CleanupItem]) -> None:
@@ -349,7 +350,8 @@ class MaintenanceView(Gtk.ScrolledWindow):
         version = self._new_release
         if not version: return
         confirm(self, f"Download Fedora {version}?", f"Downloads every package for Fedora {version} and checks that they fit together; this can take a long time and several gigabytes. "
-                "Nothing changes until you choose Restart and Install in the banner at the top of this page. You will be asked for your password.", "Download",
+                "Nothing changes until you choose Restart and Install in the banner at the top of this page. You will be asked for your password.\n\n"
+                "A new Fedora version replaces the whole system. Back up your important files before you install it.", "Download",
                 lambda: self.task.run(f"Downloading Fedora {version}", [upgrade_download_step(version)], lambda _r: self._refresh_pending(), "fedora-upgrade.log"))
 
     def _restart_and_install(self) -> None:
@@ -357,4 +359,4 @@ class MaintenanceView(Gtk.ScrolledWindow):
         if problem: notice(self, "Plug in the computer first", problem); return
         confirm(self, "Restart and install now?", "The computer restarts, installs the updates or the new Fedora version, then starts normally. "
                 "Save your work first, keep it plugged in and do not turn it off; a Fedora version upgrade can take half an hour or more.",
-                "Restart and Install", lambda: self.task.run("Restarting to install", [offline_reboot_step()], None, "offline.log"), destructive=True)
+                "Restart and Install", lambda: self.task.run("Restarting to install", [offline_reboot_step()], None, "offline.log"), destructive=True, require=BACKED_UP)

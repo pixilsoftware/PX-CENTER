@@ -1,0 +1,11 @@
+name: An idea
+description: Suggest something PX-CENTER could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like PX-CENTER to do?
+      description: And what problem would it solve for you?
+    validations:
+      required: true

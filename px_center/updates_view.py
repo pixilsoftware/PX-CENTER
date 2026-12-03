@@ -14,7 +14,7 @@ from px_center.exact_change import exact
 from px_center.updates import TYPE_ORDER, TYPE_TITLES, UpdateCheck, UpdateCollector, UpdateItem, UpdateSourceResult, display_version, total_download, save_summary
 from px_center.text import plural
 from px_center.storage_cleanup import format_bytes
-from px_center.task_panel import CHANGES, TaskPanel, confirm, notice, announce, refuse_if_busy
+from px_center.task_panel import CHANGES, UNDO_RISK, TaskPanel, confirm, notice, announce, refuse_if_busy
 from px_center.maintenance import undo_preview, undo_step, undo_summary
 from px_center.update_installer import HistoryEntry, InstallPlan, InstallResult, StepResult, ProgressTracker, UpdateInstaller, read_history, steps_for, stall_text, stoppable
 from px_center.charts import LegendList, MeterList, SegmentedBar
@@ -257,7 +257,7 @@ class UpdatesView(Gtk.ScrolledWindow):
                 + "You will be asked for your password. Apps that were removed keep their settings and files in your home folder.")
         def go():
             self.undo_task.run(f"Undoing: {entry.summary}", [exact(undo_step(entry.id), preview.plan)], lambda _result: (self.load_history(), self.check(False)), log_name="undo.log")
-        confirm(self, "Undo this change?", body, "Undo", go, destructive=True)
+        confirm(self, "Undo this change?", body, "Undo", go, destructive=True, require=UNDO_RISK)
         return GLib.SOURCE_REMOVE
 
     def check_in_background(self) -> None:

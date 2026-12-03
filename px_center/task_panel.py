@@ -110,16 +110,31 @@ class ChangeLock:
 CHANGES = ChangeLock()
 
 
+# Ticks for the changes that can leave a computer unusable (see confirm's ``require``).
+BACKED_UP = "I have a backup of my important files, and I understand this can leave the computer unable to start."
+KEEP_POWER = "I will keep the computer plugged in and on until it finishes, and I understand an interrupted firmware update can stop the device working."
+UNDO_RISK = "I have read the list above and understand it can remove or roll back software the system uses."
+
+
 def confirm(parent: Gtk.Widget, heading: str, body: str, action: str, on_yes: Callable[[], None], destructive: bool = False,
-            extra: Gtk.Widget | None = None) -> Adw.AlertDialog:
-    """The one confirmation every change goes through; Cancel is the default. It carries the beta note."""
+            extra: Gtk.Widget | None = None, require: str | None = None) -> Adw.AlertDialog:
+    """The one confirmation every change goes through; Cancel is the default. It carries the beta note.
+    ``require``: a sentence the person must tick first (for changes that can leave a computer unusable); the action
+    stays off until it is ticked."""
     from px_center import BETA_NOTE
     dialog = Adw.AlertDialog(heading=heading, body=f"{body}\n\n{BETA_NOTE}")
     dialog.add_response("cancel", "Cancel"); dialog.add_response("go", action)
     dialog.set_response_appearance("go", Adw.ResponseAppearance.DESTRUCTIVE if destructive else Adw.ResponseAppearance.SUGGESTED)
     dialog.set_default_response("cancel"); dialog.set_close_response("cancel")
+    if require is not None:
+        tick = Gtk.CheckButton(child=Gtk.Label(label=require, wrap=True, xalign=0)); dialog.tick = tick
+        dialog.set_response_enabled("go", False)
+        tick.connect("toggled", lambda button: dialog.set_response_enabled("go", button.get_active()))
+        if extra is not None:
+            both = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10); both.append(extra); both.append(tick); extra = both
+        else: extra = tick
     if extra is not None: dialog.set_extra_child(extra)
-    dialog.connect("response", lambda _d, response: on_yes() if response == "go" else None)
+    dialog.connect("response", lambda _d, response: on_yes() if response == "go" and (require is None or dialog.tick.get_active()) else None)
     dialog.present(parent.get_root()); return dialog
 
 

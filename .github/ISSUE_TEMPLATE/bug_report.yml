@@ -1,0 +1,31 @@
+name: Something does not work
+description: Tell us what went wrong. Issues are public, so do not include anything personal.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Do not paste names, addresses, Wi-Fi names or serial numbers, and never attach a problem report from Diagnostics & Logs. If we need it, we will ask and you can share it privately.
+        A security problem? Do not open an issue: use **Security → Report a vulnerability** instead.
+  - type: input
+    id: version
+    attributes:
+      label: PX-CENTER version
+      description: Settings → This version
+      placeholder: "0.6.2"
+    validations:
+      required: true
+  - type: input
+    id: fedora
+    attributes:
+      label: Fedora version
+      placeholder: "Fedora 44 Workstation"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. A screenshot helps if it shows nothing personal.
+    validations:
+      required: true

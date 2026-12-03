@@ -170,7 +170,7 @@ sudo dnf install rpm-build make desktop-file-utils libappstream-glib python3-dev
 ```
 
 ```bash
-mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=px-center-0.6.1/ -o ~/rpmbuild/SOURCES/px-center-0.6.1.tar.gz HEAD && rpmbuild -ba packaging/px-center.spec
+mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=px-center-0.6.2/ -o ~/rpmbuild/SOURCES/px-center-0.6.2.tar.gz HEAD && rpmbuild -ba packaging/px-center.spec
 ```
 
 Run the tests with:

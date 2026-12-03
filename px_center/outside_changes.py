@@ -154,6 +154,14 @@ def _descends(pid: int, own: set[int], proc: Path) -> bool:
     return False
 
 
+def _our_step(pid: int, proc: Path) -> bool:
+    """True for a process inside a system service this app started for an administrator step: there it no longer
+    descends from the app (the service manager started it), and it goes on after the app or the session has ended."""
+    try: text = (proc / str(pid) / "cgroup").read_text(encoding="utf-8", errors="replace")
+    except OSError: return False
+    return any(line.rpartition(":")[2].rsplit("/", 1)[-1].startswith("px-center-step-") for line in text.splitlines())
+
+
 ROOT_ONLY = DNF_NAMES | {"rpm", "rpm-ostree"}   # these can change this computer's packages only as the administrator
 CONTAINER_MARKS = ("libpod-", "docker-", "crio-", "/lxc", "machine-", "containerd")
 
@@ -242,13 +250,13 @@ def find(proc: Path = Path("/proc"), own: set[int] | None = None, locks=LOCKS, r
         argv = raw.rstrip(b"\0").decode("utf-8", "replace").split("\0")
         if os.path.basename(argv[0]) == "packagekitd": packagekit = True; continue
         kind = classify(argv)
-        if kind is None or os.path.basename(argv[0]) in WRAPPERS or _descends(pid, own, proc) or _in_container(pid, kind[0], proc): continue
+        if kind is None or os.path.basename(argv[0]) in WRAPPERS or _descends(pid, own, proc) or _our_step(pid, proc) or _in_container(pid, kind[0], proc): continue
         stat = _stat(pid, proc)
         if stat is None: continue
         found = OutsideChange(kind[0], kind[1], pid, _started(stat[1], proc)); break
     if found is not None: return found
     holder = lock_holder(locks)
-    if holder is not None and not _descends(holder, own, proc):
+    if holder is not None and not _descends(holder, own, proc) and not _our_step(holder, proc):
         try: name = (proc / str(holder) / "comm").read_text(encoding="utf-8").strip()
         except OSError: name = "A program"
         stat = _stat(holder, proc)

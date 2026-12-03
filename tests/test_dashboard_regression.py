@@ -21,8 +21,8 @@ class DashboardTests(unittest.TestCase):
 
     def test_tiles_and_cards_use_the_shared_charts(self):
         from px_center.charts import ColumnChart, MeterList, RingGauge, SegmentedBar, Sparkline, TimeSeriesChart
-        self.assertEqual(list(self.view.tiles), ["cpu", "memory", "storage", "battery", "network"])
-        for ring in (self.view.cpu_ring, self.view.memory_ring, self.view.drive_meter, self.view.battery_meter): self.assertIsInstance(ring, RingGauge)   # a percentage is a ring
+        self.assertEqual(list(self.view.tiles), ["cpu", "memory", "storage", "battery", "network", "temperature", "gpu"])
+        for ring in (self.view.cpu_ring, self.view.memory_ring, self.view.drive_meter, self.view.battery_meter, self.view.temperature_ring, self.view.gpu_ring): self.assertIsInstance(ring, RingGauge)   # a percentage is a ring
         self.assertIsInstance(self.view.network_spark, Sparkline)                                                                                      # a rate is a trend
         for chart, kind in ((self.view.activity_chart, TimeSeriesChart), (self.view.memory_bar, SegmentedBar),
                             (self.view.temperature_rows, MeterList), (self.view.process_rows, MeterList), (self.view.wifi_chart, ColumnChart)):

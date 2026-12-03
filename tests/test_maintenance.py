@@ -164,7 +164,7 @@ class UndoChangeTests(unittest.TestCase):
         from px_center.maintenance import undo_preview, undo_step, undo_summary
         calls = []
         preview = undo_preview(44, self.run_text(self.SMALL, calls))
-        self.assertEqual(calls, [["dnf5", "history", "undo", "44", "--assumeno"]])   # answered "no": nothing changes while looking
+        self.assertEqual(calls, [["dnf5", "--refresh", "history", "undo", "44", "--assumeno"]])   # answered "no": nothing changes while looking; fresh lists, as the check reads
         self.assertEqual(preview.actions, (("Remove", "rpmfusion-free-release", "44-3"), ("Remove", "rpmfusion-nonfree-release", "44-3"))); self.assertEqual(preview.problem, "")
         self.assertIn("waiting for a restart would be cancelled", preview.warning)
         self.assertEqual(undo_summary(preview), "• Remove rpmfusion-free-release\n• Remove rpmfusion-nonfree-release")
@@ -322,7 +322,7 @@ class InstallSoftwareTests(unittest.TestCase):
         from px_center.software_install import Candidate, install_preview, install_step, rpm_install_preview
         calls = []
         preview = rpm_install_preview("htop", self.runner(calls))
-        self.assertEqual(calls, [["dnf5", "install", "--assumeno", "htop"]])   # answered "no": looking changes nothing
+        self.assertEqual(calls, [["dnf5", "install", "--refresh", "--assumeno", "htop"]])   # answered "no": looking changes nothing; fresh lists, as the check reads
         self.assertEqual(preview.lines, ("Install htop 3.4.1-3.fc44", "Also 1 other package it needs: hwloc-libs")); self.assertEqual(preview.size, "2 MiB to download, 3 MiB on the drive afterwards")
         self.assertIn("waiting for a restart would be cancelled", preview.warning); self.assertEqual(preview.problem, "")
         table = lambda rows, summary: "Package Arch Version Repository Size\n" + rows + "\nTransaction Summary:\n" + summary + "\nOperation aborted by the user.\n"
@@ -372,7 +372,8 @@ class CodecPreviewTests(unittest.TestCase):
 
     def test_the_check_is_the_real_step_answered_no_and_without_a_password(self):
         preview = self.preview(self.FRESH); real = codec_steps(self.SOURCES)[0].command
-        self.assertEqual(self.command, [part for part in ("--assumeno" if part == "--assumeyes" else part for part in real) if part != "pkexec"])
+        expected = [part for part in ("--assumeno" if part == "--assumeyes" else part for part in real) if part != "pkexec"]; expected.insert(1, "--refresh")
+        self.assertEqual(self.command, expected)
         self.assertIn("--allowerasing", self.command); self.assertNotIn("--assumeyes", self.command); self.assertNotIn("pkexec", self.command)
         self.assertEqual(preview.problem, ""); self.assertEqual(len(preview.installs), 5)
         self.assertEqual(preview.replaced, ("ffmpeg-free", "libva-intel-media-driver", "mesa-va-drivers", "libavcodec-free"))

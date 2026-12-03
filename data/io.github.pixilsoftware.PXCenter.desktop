@@ -9,8 +9,3 @@ Categories=GTK;GNOME;System;Monitor;
 Keywords=Fedora;system;performance;storage;network;services;updates;dashboard;
 StartupNotify=true
 DBusActivatable=false
-Actions=mini;
-
-[Desktop Action mini]
-Name=Mini View
-Exec=px-center --mini

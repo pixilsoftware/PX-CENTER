@@ -1,5 +1,5 @@
 // Run with: gjs -m tests/js/test_readings.js <extension folder>. Prints "ok" or throws.
-import {agoText, arrangeCards, chartTone, largeCardsFit, shortDuration, nearestCell, snapCards, batteryPower, busiestApps, compact, findGpus, formatDegrees, formatSpeed, parseProcStat, readGpu, shortRate, formatMemory, connectionKind, cpuPercent, formatDuration, parseDiskstats, parseLoadavg, parseUptime, defaultInterface, describe, formatBytes, formatRate, parseCpu, parseMeminfo, parseNetDev, Sampler} from '../../shell-extension/px-center@pixilsoftware.github.io/readings.js';
+import {agoText, arrangeCards, chartTone, largeCardsFit, shortDuration, nearestCell, snapCards, batteryPower, busiestApps, compact, findGpus, formatDegrees, formatSpeed, parseProcStat, readGpu, shortRate, formatMemory, connectionKind, cpuPercent, formatDuration, parseDiskstats, parseLoadavg, parseUptime, defaultInterface, describe, formatBytes, formatRate, parseCpu, parseMeminfo, parseNetDev, Sampler, addSession} from '../../shell-extension/px-center@pixilsoftware.github.io/readings.js';
 import GLibForFiles from 'gi://GLib';
 
 function equal(actual, expected, what) {
@@ -129,3 +129,13 @@ equal(snapCards([{key: 'a', x: 20, y: 50, span: 2}, {key: 'b', x: 30, y: 60, spa
 equal(snapCards([{key: 'a', x: 157, y: 142, span: 1}, {key: 'b', x: 157, y: 142, span: 1}], grid), {a: [157, 142], b: [14, 142]}, 'two small cards never share a cell');
 equal(snapCards([{key: 'a', x: 0, y: 0, span: 2}, {key: 'b', x: 0, y: 0, span: 2}], {x: 0, y: 0, cw: 10, ch: 10, columns: 2, rows: 2}), {a: [0, 0], b: [0, 0]}, 'a desk too full: it overlaps, it does not leave the screen');
 print('ok');
+
+// Internet this session: added up across readings and a change of connection; a counter that went backwards starts again.
+let session = {rx: 0, tx: 0, iface: null, lastRx: 0, lastTx: 0};
+session = addSession(session, 'wlp2s0', {rx: 1000, tx: 100});           // first reading: nothing counted yet
+session = addSession(session, 'wlp2s0', {rx: 4000, tx: 600});
+session = addSession(session, 'enp0', {rx: 50, tx: 5});                 // cable now: the new counters are the starting point
+session = addSession(session, 'enp0', {rx: 1050, tx: 105});
+session = addSession(session, 'enp0', {rx: 10, tx: 1});                 // reconnected: counters reset, nothing negative
+equal([session.rx, session.tx], [4000, 600], 'internet used this session');
+equal(compact({session: {rx: 1.2e9, tx: 0.3e9}, battery: null}).session.text, '⇅1.5G', 'session total in the top bar');

@@ -1,4 +1,4 @@
-"""Settings: attention thresholds, the background recorder and notifications, top bar and desktop widgets, and data."""
+"""Settings: this version and its updates, attention thresholds, the background recorder and notifications, top bar and desktop widgets, and data."""
 from __future__ import annotations
 
 import threading
@@ -11,14 +11,14 @@ from gi.repository import Adw, GLib, Gtk
 from px_center.activity_recorder import ActivityServiceManager
 from px_center.activity_store import RETENTION_DAYS, ActivityStore
 from px_center.notifications import CATEGORIES
-from px_center.design_system import make_page_header, ListCard, PAGE_SIDE_MARGIN, make_page_container, esc
+from px_center.design_system import make_page_header, ListCard, PAGE_SIDE_MARGIN, make_page_container, esc, make_caption
 from px_center.network_usage import state_directory
 from px_center.settings import CHOICES, LIMITS, load_settings, settings_path, update_settings
 from px_center.shell_extension import ExtensionStatus, ShellExtensionManager
 
 # name -> (title, how it looks in the top bar)
 PANEL_TITLES = {"cpu": ("CPU", "CPU 12%"), "memory": ("Memory", "MEM 33%"), "temperature": ("CPU temperature", "58°C"), "download": ("Download speed", "↓1.2M"),
-                "upload": ("Upload speed", "↑90K"), "battery": ("Battery", "99%"), "power": ("Power use", "9.5W"), "storage": ("Main drive used", "DISK 43%"),
+                "upload": ("Upload speed", "↑90K"), "session": ("Internet used this session", "⇅1.4G"), "battery": ("Battery", "99%"), "power": ("Power use", "9.5W"), "storage": ("Main drive used", "DISK 43%"),
                 "load": ("System load", "LOAD 1.2")}
 SHELL_PACES = (1, 2, 5)   # seconds between readings offered for the top bar and widgets
 SHELL_PACES_TITLES = ("Every second", "Every 2 seconds", "Every 5 seconds")
@@ -54,6 +54,8 @@ class SettingsView(Gtk.ScrolledWindow):
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         content.set_margin_top(28); content.set_margin_bottom(32); content.set_margin_start(PAGE_SIDE_MARGIN); content.set_margin_end(PAGE_SIDE_MARGIN); container.set_child(content)
         content.append(make_page_header("Settings", "Choose when the Dashboard asks for your attention, whether PX-CENTER keeps watch while it is closed, and what shows in the top bar and on your desktop."))
+        from px_center.version_card import VersionCard
+        self.version_card = VersionCard(); content.append(self.version_card)
         settings = load_settings()
 
         thresholds = ListCard(title="Attention thresholds", description="The Dashboard lists an item when a reading crosses one of these.")
@@ -80,6 +82,10 @@ class SettingsView(Gtk.ScrolledWindow):
         content.append(notifications)
 
         opening = ListCard(title="When the app opens")
+        from px_center import self_start
+        self.open_at_login = Adw.SwitchRow(title="Open PX-CENTER when you log in", active=self_start.is_on(),
+                                           subtitle="Recommended: its readings, history and reminders are there from the start.")
+        self.open_at_login.connect("notify::active", self._toggle_login); opening.add(self.open_at_login)
         self.startup_checks = Adw.SwitchRow(title="Check updates, startup time and errors", active=settings.startup_checks,
                                             subtitle="Fills the Dashboard's Quick look once. Uses update data already on this computer; nothing is downloaded or installed.")
         self.startup_checks.connect("notify::active", lambda row, _p: self._save(startup_checks=row.get_active())); opening.add(self.startup_checks)
@@ -163,7 +169,36 @@ class SettingsView(Gtk.ScrolledWindow):
         self.clear_row.add_suffix(clear); data.add(self.clear_row)
         content.append(data)
         self.toasts = Adw.ToastOverlay(); self.toasts.set_child(Gtk.Box()); content.append(self.toasts)
+        # One long page became five tabs, each opening on a large title that says what it holds.
+        sections = (
+            ("general", "General", "preferences-system-symbolic", "This version and its updates, what happens when the app opens, and what it does while closed.",
+             (self.version_card, opening, background, self.recorder_state)),
+            ("alerts", "Alerts", "preferences-system-notifications-symbolic", "When the Dashboard asks for your attention, and which notifications you get.",
+             (thresholds, notifications)),
+            ("topbar", "Top Bar & Widgets", "view-grid-symbolic", "Live figures in GNOME's top bar and as widgets on your desktop.", (shell, panel, widgets)),
+            ("phone", "Phone", "phone-symbolic", "See this computer's status from your phone, over your own Tailscale network.", (phone,)),
+            ("data", "Your Data", "drive-harddisk-symbolic", "What PX-CENTER keeps on this computer, and deleting it.", (data,)),
+        )
+        self.sections = Adw.ViewStack(); self.sections.set_vhomogeneous(False)   # a short tab is short, not as tall as the longest
+        for name, title, icon, about, cards in sections:
+            page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+            heading = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            big = Gtk.Label(label=title, xalign=0); big.add_css_class("settings-section-title"); heading.append(big)
+            heading.append(make_caption(about)); page.append(heading)
+            for card in cards: content.remove(card); page.append(card)
+            self.sections.add_titled_with_icon(page, name, title.split(" &")[0], icon)   # the tab's name short ("Top Bar"), the title in full
+        switcher = Adw.InlineViewSwitcher(stack=self.sections, display_mode=Adw.InlineViewSwitcherDisplayMode.BOTH, halign=Gtk.Align.START)
+        switcher.add_css_class("settings-tabs")
+        content.remove(self.toasts); content.append(switcher); content.append(self.sections); content.append(self.toasts)
         self._watch_settings()
+
+    def _toggle_login(self, row: Adw.SwitchRow, _pspec=None) -> None:
+        from px_center import self_start
+        if self._syncing: return
+        wanted = row.get_active(); done = self_start.turn_on() if wanted else self_start.turn_off()
+        if not done:   # the switch shows what is true, and says why it did not change
+            self._syncing = True; row.set_active(self_start.is_on()); self._syncing = False
+            self.toasts.add_toast(Adw.Toast(title="PX-CENTER's launcher was not found, so it cannot open at login." if wanted else "The startup entry could not be removed.", timeout=6))
 
     def _spin(self, title: str, subtitle: str, key: str, value: int) -> Adw.SpinRow:
         low, high = LIMITS[key]

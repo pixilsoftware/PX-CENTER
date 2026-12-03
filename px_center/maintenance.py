@@ -366,6 +366,7 @@ class CodecPreview:
     warning: str = ""
     problem: str = ""                   # why it is not offered; nothing is changed
     nothing: bool = False               # everything is already installed
+    plan: tuple[tuple[str, str], ...] = ()   # what dnf said it would do, which the install is held to (exact_change)
 
     @property
     def summary(self) -> str:
@@ -390,6 +391,7 @@ def codec_preview(sources: SoftwareSources, run: Run = _run) -> CodecPreview:
     from fnmatch import fnmatchcase
     from px_center.update_installer import parse_transaction
     command = [("--assumeno" if part == "--assumeyes" else part) for part in codec_steps(sources)[0].command if part != "pkexec"]
+    command.insert(1, "--refresh")   # the same fresh lists the administrator's check reads (exact_change)
     result = _safe(run, command)
     if result is None: return CodecPreview(problem="Fedora's package tool (dnf5) is not available or took too long, so this could not be checked. Nothing was changed.")
     text = (result.stdout or "") + (result.stderr or "")
@@ -425,7 +427,8 @@ def codec_preview(sources: SoftwareSources, run: Run = _run) -> CodecPreview:
     size = re.search(r"Need to download ([\d.]+ \w+)", text); extra = re.search(r"([\d.]+ \w+) extra will be used", text)
     figures = ", ".join(piece for piece in (f"{size.group(1)} to download" if size else "", f"{extra.group(1)} more on the drive" if extra else "") if piece)
     warning = "A Fedora upgrade or update that is prepared and waiting for a restart would be cancelled by this." if "pending offline transaction" in text else ""
-    return CodecPreview(tuple(coming), tuple(going), figures, warning)
+    from px_center.exact_change import plan_of
+    return CodecPreview(tuple(coming), tuple(going), figures, warning, plan=plan_of(text))
 
 
 # ---- Fedora version upgrade -------------------------------------------------------------------
@@ -533,6 +536,7 @@ class RemovalPreview:
     packages: tuple[str, ...]        # everything dnf would remove, the chosen package first
     freed: str                       # dnf's own "… will be freed" figure
     problem: str = ""                # dnf refused: removing it would break the system
+    plan: tuple[tuple[str, str], ...] = ()   # what dnf said it would do, which the removal is held to (exact_change)
 
 
 # Packages a computer needs to start, log in, get online, stay secure, install software, or run this app. dnf protects
@@ -601,7 +605,8 @@ def removal_preview(names, run: Run = _run, allow: tuple[str, ...] = ()) -> Remo
     if len(rows) > MAX_DEPENDENTS:
         return RemovalPreview((), "", f"This would also remove {len(rows)} other packages, too many to review safely here. Nothing was changed.")
     freed = re.search(r"([\d.]+ \w+) will be freed", text)
-    return RemovalPreview(tuple(dict.fromkeys(names + rows)), freed.group(1) if freed else "")
+    from px_center.exact_change import plan_of
+    return RemovalPreview(tuple(dict.fromkeys(names + rows)), freed.group(1) if freed else "", plan=plan_of(text))
 
 
 MAX_UNDO = 60   # undoing a change that touches more packages than this is not something to review in a dialog
@@ -613,6 +618,7 @@ class UndoPreview:
     actions: tuple[tuple[str, str, str], ...] = ()   # (what happens in words, package, version)
     problem: str = ""                                 # why it cannot be undone; nothing is offered then
     warning: str = ""                                 # something else the undo would cancel
+    plan: tuple[tuple[str, str], ...] = ()            # what dnf said it would do, which the undo is held to (exact_change)
 
 
 def undo_preview(transaction_id: int, run: Run = _run) -> UndoPreview:
@@ -621,7 +627,7 @@ def undo_preview(transaction_id: int, run: Run = _run) -> UndoPreview:
     from px_center.update_installer import parse_transaction
     if not isinstance(transaction_id, int) or isinstance(transaction_id, bool) or transaction_id <= 0:
         return UndoPreview(problem="This change has no number in the history, so it cannot be undone from here.")
-    result = _safe(run, ["dnf5", "history", "undo", str(transaction_id), "--assumeno"])
+    result = _safe(run, ["dnf5", "--refresh", "history", "undo", str(transaction_id), "--assumeno"])   # fresh lists, as the administrator's check reads (exact_change)
     if result is None: return UndoPreview(problem="Fedora's package tool (dnf5) is not available or took too long, so this could not be checked. Nothing was changed.")
     text = (result.stdout or "") + (result.stderr or "")
     if "Failed to resolve the transaction" in text or "no match for" in text:
@@ -640,7 +646,8 @@ def undo_preview(transaction_id: int, run: Run = _run) -> UndoPreview:
     if len(rows) > MAX_UNDO:
         return UndoPreview(problem=f"Undoing this would change {len(rows)} packages, too many to review safely here. Nothing was changed.")
     warning = "A Fedora upgrade or update that is prepared and waiting for a restart would be cancelled by this." if "pending offline transaction" in text else ""
-    return UndoPreview(tuple((UNDO_WORDS[action], package, version) for action, package, version in rows), warning=warning)
+    from px_center.exact_change import plan_of
+    return UndoPreview(tuple((UNDO_WORDS[action], package, version) for action, package, version in rows), warning=warning, plan=plan_of(text))
 
 
 def undo_step(transaction_id: int) -> Step:

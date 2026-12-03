@@ -79,6 +79,27 @@ class InstallResult:
 # A step runs in its own session and so outlives the window: after the app is closed and opened again, this record is
 # how it knows that a change it started earlier is still at work, and refuses to start another on top of it.
 RECORD_NAME = "change-running.json"
+# An administrator step runs as a short-lived system service, outside the person's session: logging out, or the desktop
+# failing, would otherwise end it half way through a transaction (everything in a session is stopped with it). The
+# password window asks for systemd-run, which starts the step and waits for it, passing its output and exit code on.
+UNIT_PREFIX = "px-center-step-"
+SYSTEMD_RUN = "/usr/bin/systemd-run"
+
+
+def outside_session(command: tuple[str, ...], unit: str) -> tuple[str, ...]:
+    """The command that runs an administrator step as the system service ``unit``; any other step is returned as it is."""
+    if command[:1] != ("pkexec",) or len(command) < 2: return command
+    return ("pkexec", SYSTEMD_RUN, f"--unit={unit}", "--wait", "--pipe", "--collect", "--quiet", "--service-type=exec",
+            "--setenv=LC_ALL=C.UTF-8", f"--setenv=PATH={SYSTEM_PATH}", "--", *command[1:])
+
+
+def unit_active(unit: str, run: Callable[[list[str]], subprocess.CompletedProcess] | None = None) -> bool:
+    """True while the step's system service is starting or at work."""
+    try:
+        done = (run or (lambda arguments: subprocess.run(arguments, text=True, capture_output=True, timeout=5, check=False)))(
+            ["systemctl", "is-active", "--", f"{unit}.service"])
+    except (OSError, subprocess.SubprocessError): return False
+    return done is not None and done.stdout.strip() in ("active", "activating", "reloading", "deactivating")
 
 
 @dataclass(frozen=True)
@@ -87,6 +108,7 @@ class RunningChange:
     step: str             # the step of it that is running ("Fedora packages")
     pid: int
     started: datetime
+    unit: str = ""        # the system service an administrator step runs as; it outlives the process that started it
 
     @property
     def text(self) -> str:
@@ -102,11 +124,12 @@ def process_start(pid: int, proc: Path = Path("/proc")) -> str | None:
     return fields[19] if len(fields) > 19 and fields[0] != "Z" else None   # a finished process waiting to be collected is not running
 
 
-def write_running(directory: Path, title: str, step: str, pid: int, proc: Path = Path("/proc")) -> None:
+def write_running(directory: Path, title: str, step: str, pid: int, proc: Path = Path("/proc"), unit: str = "") -> None:
     """Never stops a step: a record that cannot be written only means a reopened app knows less."""
     try:
         path = directory / RECORD_NAME; temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"title": title, "step": step, "pid": pid, "start": process_start(pid, proc), "at": datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
+        temporary.write_text(json.dumps({"title": title, "step": step, "pid": pid, "start": process_start(pid, proc), "unit": unit,
+                                         "at": datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
         os.replace(temporary, path)
     except (OSError, TypeError): pass
 
@@ -116,8 +139,9 @@ def clear_running(directory: Path) -> None:
     except OSError: pass
 
 
-def running_change(directory: Path, proc: Path = Path("/proc")) -> RunningChange | None:
-    """The change that is still running from earlier, if there is one. A record whose process has ended is removed."""
+def running_change(directory: Path, proc: Path = Path("/proc"), active: Callable[[str], bool] = unit_active) -> RunningChange | None:
+    """The change that is still running from earlier, if there is one. A record whose process has ended is removed; for an
+    administrator step that is its system service, which goes on after a log-out has ended the process that started it."""
     path = directory / RECORD_NAME
     try: data = json.loads(path.read_text(encoding="utf-8"))
     except OSError: return None
@@ -125,10 +149,13 @@ def running_change(directory: Path, proc: Path = Path("/proc")) -> RunningChange
     try:
         pid = data["pid"]; start = data["start"]; started = datetime.fromisoformat(data["at"])
         if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0 or not isinstance(start, str): raise ValueError
-        change = RunningChange(str(data["title"]), str(data["step"]), pid, started)
+        unit = data.get("unit") or ""
+        if not isinstance(unit, str) or (unit and not re.fullmatch(re.escape(UNIT_PREFIX) + r"[0-9-]+", unit)): raise ValueError
+        change = RunningChange(str(data["title"]), str(data["step"]), pid, started, unit)
     except (KeyError, TypeError, ValueError): clear_running(directory); return None
-    if process_start(pid, proc) != start: clear_running(directory); return None   # ended, or its number now belongs to something else
-    return change
+    if process_start(pid, proc) == start: return change
+    if unit and active(unit): return change   # the step goes on as a service although what started it is gone
+    clear_running(directory); return None   # ended, or its number now belongs to something else
 
 
 def stoppable(step: Step | None) -> bool:
@@ -182,8 +209,18 @@ def container_steps(keys: tuple[str, ...]) -> list[Step]:
     return [Step(f"Apps in the container {container}", command, done="Installed. Close and reopen the app to use the new version.") for container, command in upgrade_commands(keys)]
 
 
+def _shown(command) -> list[str]:
+    """The command as the log and the progress card show it (the guard that compares with what was shown, by name)."""
+    from px_center.exact_change import shown_command
+    return shown_command(command).split(" ")
+
+
 def explain(step: Step, code: int, tail: str) -> StepResult:
     if code == 0: return StepResult(step.label, True, step.done)
+    from px_center.exact_change import CHANGED, SHOWN
+    if code == CHANGED and SHOWN in " ".join(_shown(step.command)):
+        return StepResult(step.label, False, "Nothing was changed: what this would do now is not what you were shown, because the software sources or "
+                          "the installed packages changed in the meantime. Check it again to see what it would do now; “Show output” lists the difference.", True)
     if step.command[0] == "pkexec" and code == PKEXEC_DISMISSED: return StepResult(step.label, False, "The password dialog was closed, so nothing was changed.", True)
     if step.command[0] == "pkexec" and code == PKEXEC_REFUSED:
         return StepResult(step.label, False, "Permission was not given, so nothing was changed. Try again with the password you use to log in; on a shared computer, ask its administrator.", True)
@@ -264,26 +301,28 @@ class UpdateInstaller:
                 result.steps.append(StepResult(step.label, False, "Skipped: you stopped the task.", True)); continue
             if password_refused and step.command[0] == "pkexec":
                 result.steps.append(StepResult(step.label, False, "Skipped: the password was not given.", True)); continue
-            on_step(index, step.label); on_line(f"$ {' '.join(step.command)}")
+            on_step(index, step.label); on_line(f"$ {' '.join(_shown(step.command))}")
             start = log_path.stat().st_size
+            unit = f"{UNIT_PREFIX}{datetime.now():%Y%m%d%H%M%S}-{os.getpid()}-{index}" if step.command[:1] == ("pkexec",) else ""
+            command = outside_session(step.command, unit)
             with open(log_path, "a", encoding="utf-8") as log:
-                log.write(f"\n$ {' '.join(step.command)}\n"); log.flush()
+                log.write(f"\n$ {' '.join(_shown(command))}\n"); log.flush()
                 try:
-                    process = self.spawn(list(step.command), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
+                    process = self.spawn(list(command), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
                                          env={**os.environ, "LC_ALL": "C.UTF-8", "PATH": SYSTEM_PATH})
                 except FileNotFoundError:
                     result.steps.append(StepResult(step.label, False, f"{step.command[0]} is not installed on this computer, so this step could not run.", True)); continue
                 except OSError as error:
                     result.steps.append(StepResult(step.label, False, f"This step could not be started ({error.strerror or error}).", True)); continue
             with self._guard: self._process, self._step = process, step
-            if isinstance(getattr(process, "pid", None), int): write_running(self.log_directory, "Installing updates" if title == "update install" else title[:1].upper() + title[1:], step.label, process.pid)
+            if isinstance(getattr(process, "pid", None), int): write_running(self.log_directory, "Installing updates" if title == "update install" else title[:1].upper() + title[1:], step.label, process.pid, unit=unit)
             code = self._follow(process, log_path, start, on_line)
             clear_running(self.log_directory)   # only once the step has really ended; an error above leaves the record, because the step may still run
             with self._guard: stopped = self._stop_at is not None and code != 0; self._process = self._step = None
             tail = log_path.read_text(encoding="utf-8", errors="replace")[start:][-2000:]
             outcome = StepResult(step.label, False, STOPPED_MESSAGE) if stopped else explain(step, code, tail); result.steps.append(outcome)
             if stopped: result.stopped = True
-            if outcome.ok and "dnf5" in step.command[:2] and "--offline" not in step.command:
+            if outcome.ok and (step.command[1:2] == ("dnf5",) or "dnf5" in step.command[6:8]) and "--offline" not in step.command:   # on this computer, held or not
                 result.changes += parse_transaction(log_path.read_text(encoding="utf-8", errors="replace")[start:]); fedora_changed = True
             on_line(f"→ {step.label}: {outcome.message}")
             if step.command[0] == "pkexec" and code in (PKEXEC_DISMISSED, PKEXEC_REFUSED):

@@ -10,7 +10,7 @@ from gi.repository import Adw, Gtk
 
 from px_center.settings import CHOICES
 
-TILE_TITLES = {"cpu": "CPU", "memory": "Memory", "storage": "Main drive", "battery": "Battery", "network": "Download"}
+TILE_TITLES = {"cpu": "CPU", "memory": "Memory", "storage": "Main drive", "battery": "Battery", "network": "Download", "temperature": "Processor heat", "gpu": "Graphics card"}
 CARD_TITLES = {"activity": "Activity chart", "panel": "Needs attention and quick look", "memory": "Where memory goes",
                "temperatures": "Temperatures", "processes": "Top processes", "wifi": "Data used per day",
                "power": "Power", "changes": "Recent changes", "week": "This week, day by day"}

@@ -385,13 +385,29 @@ function mainDrive() {
     }
 }
 
+// Internet used in this login session: what went in and out over the connection that carries the internet, added up
+// reading by reading, so a change of connection (Wi-Fi to cable) keeps the count. GNOME turns extensions off while the
+// screen is locked; store keeps the count (and the last counters) on disk, so it carries on after unlocking and the
+// traffic during the lock counts too. A counter that went backwards (a reconnected interface) starts again from there.
+export function addSession(session, name, counters) {
+    if (!counters || !name) return session;
+    const next = {...session};
+    if (session.iface === name && counters.rx >= session.lastRx && counters.tx >= session.lastTx) {
+        next.rx = session.rx + counters.rx - session.lastRx; next.tx = session.tx + counters.tx - session.lastTx;
+    }
+    next.iface = name; next.lastRx = counters.rx; next.lastTx = counters.tx;
+    return next;
+}
+
 export class Sampler {
-    constructor() {
+    constructor(store = null) {
         this._cpu = null; this._net = null; this._disk = null; this._at = 0; this._ticks = 0;
+        this._store = store; this._savedAt = 0;
+        this._session = store?.load() ?? {rx: 0, tx: 0, iface: null, lastRx: 0, lastTx: 0};
         this.interval = 2;   // seconds between readings, set by the extension from Settings
         this.threads = GLib.get_num_processors();
         this.state = {cpu: null, frequency: null, load: null, uptime: null, memory: null, download: null, upload: null,
-            connection: null, totals: null, battery: null, temperature: null, peak: null, drive: null, diskRead: null, diskWrite: null,
+            connection: null, totals: null, session: null, battery: null, temperature: null, peak: null, drive: null, diskRead: null, diskWrite: null,
             apps: null, gpus: null, wifi: null, updates: null, history: {cpu: [], memory: [], download: [], temperature: [], gpu: []}};
     }
 
@@ -480,6 +496,9 @@ export class Sampler {
         }
         this._net = counters ? {name, ...counters} : null;
         this._netAt = now;
+        this._session = addSession(this._session, name, counters);
+        s.session = {rx: this._session.rx, tx: this._session.tx};
+        if (this._store && now - this._savedAt >= 30) { this._store.save(this._session); this._savedAt = now; }
     }
 
     _storage(s, now, seconds) {
@@ -524,6 +543,7 @@ export function compact(s, units = {}) {
         temperature: {text: s.temperature ? formatDegrees(s.temperature.celsius, units.fahrenheit, '') : '…', warn: Boolean(s.temperature) && s.temperature.celsius >= 90},
         download: {text: `↓${s.connection ? shortRate(s.download, units.bits) : '–'}`, warn: false},
         upload: {text: `↑${s.connection ? shortRate(s.upload, units.bits) : '–'}`, warn: false},
+        session: {text: `⇅${s.session ? shortRate(s.session.rx + s.session.tx) : '…'}`, warn: false},
         battery: {text: !s.battery ? '…' : battery && battery.percent !== null ? `${battery.percent}%` : '–',
             warn: Boolean(battery) && battery.percent !== null && battery.percent <= 15 && battery.status !== 'Charging'},
         power: {text: !s.battery ? '…' : watts, warn: false},
@@ -559,7 +579,7 @@ export function describe(s, threads = GLib.get_num_processors(), units = {}) {
                 s.memory.swapTotal ? `Swap ${formatMemory(s.memory.swapUsed)} of ${formatMemory(s.memory.swapTotal)}` : 'No swap']) : []},
         network: {title: 'Download', value: s.connection ? formatSpeed(s.download, units.bits) : 'Offline', series: 'download',
             lines: s.connection ? lines([s.upload === null ? s.connection : `Upload ${formatSpeed(s.upload, units.bits)} · ${s.connection}`,
-                s.totals ? `Since startup ↓ ${formatBytes(s.totals.rx)} ↑ ${formatBytes(s.totals.tx)}` : null]) : ['No default connection']},
+                s.session ? `This session ↓ ${formatBytes(s.session.rx)} ↑ ${formatBytes(s.session.tx)}` : null]) : ['No default connection']},
         battery: {title: 'Battery', value: !battery ? '…' : !battery.present ? 'No battery' : battery.percent === null ? 'Unavailable' : `${battery.percent}%`,
             meter: battery?.percent !== null && battery?.percent !== undefined ? battery.percent / 100 : null, meterWarnBelow: 0.15,
             lines: lines([batteryLine, timeLeft])},

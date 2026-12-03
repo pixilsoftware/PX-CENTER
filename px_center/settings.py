@@ -45,6 +45,8 @@ class Settings:
     panel_position: int = 2                 # where they sit in the top bar: 0 left, 1 middle, 2 right
     shell_interval: int = 2                 # seconds between readings for the top bar and widgets (1 livelier, 5 easier on the battery)
     shell_fahrenheit: bool = False          # top bar and widgets show temperatures in °F
+    sidebar_folded: bool = False            # the app's side menu shows icons only, so pages get the width
+    login_offered: bool = False             # the first-run window has already suggested opening PX-CENTER at login
     setup_never_ask: bool = False           # the first-run window that lists missing permissions is not shown again (Settings still opens it)
     shell_bits: bool = False                # top bar and widgets show network speed in bits (Mbit/s), as internet plans are sold
     desktop_widgets: tuple[str, ...] = ("cpu", "memory", "network")
@@ -53,12 +55,12 @@ class Settings:
 
 # Every value a list setting may hold, in its default order.
 CHOICES = {
-    "dashboard_tiles": ("cpu", "memory", "storage", "battery", "network"),
+    "dashboard_tiles": ("cpu", "memory", "storage", "battery", "network", "temperature", "gpu"),
     "dashboard_cards": ("activity", "panel", "memory", "temperatures", "processes", "wifi", "power", "changes", "week"),
     "dashboard_cards_known": ("activity", "panel", "memory", "temperatures", "processes", "wifi", "power", "changes", "week"),
     "desktop_widgets": ("cpu", "memory", "network", "battery", "storage", "temperature", "system", "apps", "gpu", "wifi", "updates"),
     "desktop_widgets_small": ("cpu", "memory", "network", "battery", "storage", "temperature", "system", "apps", "gpu", "wifi", "updates"),
-    "panel_items": ("cpu", "memory", "temperature", "download", "upload", "battery", "power", "storage", "load"),
+    "panel_items": ("cpu", "memory", "temperature", "download", "upload", "session", "battery", "power", "storage", "load"),
 }
 
 LIMITS = {"storage_attention_percent": (50, 99), "battery_health_attention_percent": (10, 90), "wifi_near_percent": (50, 99), "quiet_from": (0, 23), "quiet_to": (0, 23),

@@ -10,6 +10,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango
 
+from px_center.exact_change import exact
 from px_center.updates import TYPE_ORDER, TYPE_TITLES, UpdateCheck, UpdateCollector, UpdateItem, UpdateSourceResult, display_version, total_download, save_summary
 from px_center.text import plural
 from px_center.storage_cleanup import format_bytes
@@ -28,6 +29,7 @@ FILTERS = (("All updates", None), ("Security", "security"), ("Bug fixes", "bugfi
            ("Apps with a launcher", "app"), ("Needs a restart", "restart"))
 SORTS = ("Name", "Download size", "Type")
 VERSION_CHARS = 38  # wide enough for versions such as 9.18.51^git20261102.973d8646-3.fc44
+VERSION_MIN_CHARS = 14   # in a narrow window a long version is shortened in the middle rather than widening the window
 CATEGORY_ICONS = {"Application": "application-x-executable-symbolic", "Kernel and boot": "application-x-firmware-symbolic", "Firmware": "application-x-firmware-symbolic",
                   "Graphics and drivers": "video-display-symbolic", "Font": "font-x-generic-symbolic", "Developer files": "text-x-generic-symbolic",
                   "Programming language": "utilities-terminal-symbolic", "System service": "emblem-system-symbolic", "Library": "application-x-addon-symbolic",
@@ -254,7 +256,7 @@ class UpdatesView(Gtk.ScrolledWindow):
         body = (f"Undoing “{entry.summary}” will:\n{undo_summary(preview)}\n\n" + (preview.warning + "\n\n" if preview.warning else "")
                 + "You will be asked for your password. Apps that were removed keep their settings and files in your home folder.")
         def go():
-            self.undo_task.run(f"Undoing: {entry.summary}", [undo_step(entry.id)], lambda _result: (self.load_history(), self.check(False)), log_name="undo.log")
+            self.undo_task.run(f"Undoing: {entry.summary}", [exact(undo_step(entry.id), preview.plan)], lambda _result: (self.load_history(), self.check(False)), log_name="undo.log")
         confirm(self, "Undo this change?", body, "Undo", go, destructive=True)
         return GLib.SOURCE_REMOVE
 
@@ -455,7 +457,7 @@ class UpdatesView(Gtk.ScrolledWindow):
             installed = self._version_value(item.installed_version, installed=True)
             for text, css in ((display_version(item.available_version) if item.available_version != "Version unavailable" else "Version not reported", "update-version-new"),
                               (f"from {display_version(installed)}" if installed != "Not reported by the update source." else "installed version not reported", "update-line-version")):
-                label = Gtk.Label(label=text, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, width_chars=VERSION_CHARS, max_width_chars=VERSION_CHARS)
+                label = Gtk.Label(label=text, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, width_chars=VERSION_MIN_CHARS, max_width_chars=VERSION_CHARS)
                 label.add_css_class(css); label.set_tooltip_text(text); versions.append(label)
             row.append(versions)
             if getattr(self, "_version_column", None): self._version_column.add_widget(versions)

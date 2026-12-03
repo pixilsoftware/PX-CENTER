@@ -112,8 +112,9 @@ CHANGES = ChangeLock()
 
 def confirm(parent: Gtk.Widget, heading: str, body: str, action: str, on_yes: Callable[[], None], destructive: bool = False,
             extra: Gtk.Widget | None = None) -> Adw.AlertDialog:
-    """The one confirmation every change goes through; Cancel is the default."""
-    dialog = Adw.AlertDialog(heading=heading, body=body)
+    """The one confirmation every change goes through; Cancel is the default. It carries the beta note."""
+    from px_center import BETA_NOTE
+    dialog = Adw.AlertDialog(heading=heading, body=f"{body}\n\n{BETA_NOTE}")
     dialog.add_response("cancel", "Cancel"); dialog.add_response("go", action)
     dialog.set_response_appearance("go", Adw.ResponseAppearance.DESTRUCTIVE if destructive else Adw.ResponseAppearance.SUGGESTED)
     dialog.set_default_response("cancel"); dialog.set_close_response("cancel")

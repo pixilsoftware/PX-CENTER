@@ -40,10 +40,26 @@ class LayoutTests(unittest.TestCase):
         self.assertEqual([p[0] for p in placements], ["wifi", "memory"])
 
     def test_tiles(self):
-        self.assertEqual(tile_placements(("cpu", "memory"), "wide"), [("cpu", 0, 0, 1, 1), ("memory", 1, 0, 1, 1)])
-        self.assertEqual(tile_placements(("cpu", "memory", "battery"), "narrow")[-1], ("battery", 0, 1, 2, 1))
+        rows = lambda placed: [[name for name, _c, row, _w, _h in placed if row == r] for r in sorted({row for _n, _c, row, _w, _h in placed})]
+        five = ("cpu", "memory", "storage", "battery", "network"); seven = five + ("temperature", "gpu")
+        self.assertEqual(rows(tile_placements(five, "wide")), [list(five)])
+        self.assertEqual(rows(tile_placements(seven, "wide")), [list(seven[:4]), list(seven[4:])])
+        self.assertEqual(rows(tile_placements(five, "compact")), [list(five[:3]), list(five[3:])])
+        self.assertEqual(rows(tile_placements(seven, "compact")), [list(seven[:3]), list(seven[3:5]), list(seven[5:])])
+        self.assertEqual(rows(tile_placements(("cpu", "memory", "battery"), "narrow")), [["cpu", "memory"], ["battery"]])
         self.assertEqual(tile_placements((), "wide"), [])
+        for layout in ("wide", "medium", "compact", "narrow"):   # every row fills the width with tiles of one size
+            for row in rows(tile_placements(seven, layout)):
+                spans = {w for n, _c, _r, w, _h in tile_placements(seven, layout) if n in row}
+                self.assertEqual(len(spans), 1); self.assertEqual(spans.pop() * len(row), 60)
 
+    def test_compact_tiles_split_into_even_rows(self):
+        five = ("cpu", "memory", "storage", "battery", "network")
+        placed = tile_placements(five, "compact")
+        self.assertEqual([row for _n, _c, row, _w, _h in placed], [0, 0, 0, 1, 1])
+        covered(placed)
+        self.assertEqual([r for _n, _c, r, _w, _h in tile_placements(five[:4], "compact")], [0, 0, 1, 1])
+        self.assertEqual(card_placements(("panel", "activity"), "compact"), card_placements(("panel", "activity"), "medium"))
 
 if __name__ == "__main__":
     unittest.main()

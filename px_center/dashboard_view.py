@@ -9,6 +9,8 @@ Dashboard only reports the last result the user produced on those pages.
 """
 from __future__ import annotations
 
+import re
+
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
@@ -31,8 +33,9 @@ from px_center.dashboard_insights import (
     temperature_caption, updates_summary, usage_percentage, wifi_caption, memory_users, week_caption, week_series, WEEK_METRICS, HOT_MARGIN, hot_parts, part_temperature_caption, services_tone, updates_tone, startup_tone, journal_tone, disk_tone, firmware_tone, cleanup_tone, sensors_tone, part_temperatures,
 )
 from px_center.settings import load_settings
-from px_center.design_system import make_page_header, PAGE_SIDE_MARGIN, make_caption, make_insight_card, make_insight_meta, esc
-from px_center.hardware import BatteryInfo, BatteryPower, HardwareCollector, ThermalReading, battery_power
+from px_center.design_system import make_page_header, PAGE_SIDE_MARGIN, make_caption, make_insight_card, make_insight_meta, esc, LabeledButton
+from px_center.hardware import BatteryInfo, BatteryPower, ComputerInfo, HardwareCollector, ThermalReading, battery_power
+from px_center.gpu_load import GpuLoad, GpuMeter
 from px_center.maintenance import offline_pending
 from px_center.sensors import SensorCollector
 from px_center.update_installer import HistoryEntry, read_history, updated_since_boot
@@ -55,7 +58,7 @@ CHANGE_ROWS = 3
 WIFI_DAYS = 30
 TOP_ROWS = 5
 
-LAYOUTS = ("wide", "medium", "narrow")
+LAYOUTS = ("wide", "medium", "compact", "narrow")
 OPENING_CHECKS_NOTE = "Checked once when the app opened, using update data already on this computer; nothing is downloaded. Check Online on Updates contacts your update servers."
 ACTIVITY_RANGES = (("Live", 0), ("24 hours", 24), ("7 days", 24 * 7))
 HISTORY_GAP_SECONDS = 180  # per-minute rows: a gap of 3+ minutes means the Dashboard was closed
@@ -88,6 +91,8 @@ class DashboardReadings:
     offline_pending: bool = False
     changes: list[HistoryEntry] | None = None
     week: dict | None = None   # date -> DayActivity for the last seven days
+    computer: ComputerInfo | None = None   # maker and model, read once
+    gpu: GpuLoad | None = None
 
 
 def _card(title: str, meta: Gtk.Label | None = None) -> tuple[Gtk.Box, None]:
@@ -96,6 +101,24 @@ def _card(title: str, meta: Gtk.Label | None = None) -> tuple[Gtk.Box, None]:
 
 def _caption() -> Gtk.Label:
     return make_caption()
+
+
+HOT_MARGIN_PERCENT = 85   # the processor heat tile turns orange from 85% of the processor's own limit
+
+
+def system_strip(r: DashboardReadings, now: datetime) -> str:
+    """This computer in one line: maker and model, Fedora, how long it has been on, and the last software change."""
+    parts = []
+    if r.computer is not None and r.computer.model:
+        maker = r.computer.vendor or ""
+        parts.append(r.computer.model if maker and maker.split()[0].lower() in r.computer.model.lower() else f"{maker} {r.computer.model}".strip())
+    for key, prefix in (("fedora", ""), ("uptime", "On for ")):
+        metric = r.metrics.get(key)
+        if metric and metric.available: parts.append(prefix + re.sub(r" \([^)]*Edition\)$", "", metric.value))   # "Fedora Linux 44", without "(Workstation Edition)"
+    if r.changes:
+        days = (now.date() - r.changes[0].when.date()).days
+        parts.append("Software last changed " + ("today" if days <= 0 else "yesterday" if days == 1 else f"{days} days ago"))
+    return " · ".join(parts)
 
 
 class StatTile(Gtk.Box):
@@ -114,6 +137,7 @@ class StatTile(Gtk.Box):
         self.detail.add_css_class("metric-detail")
         self.visual = visual; self.ring = ring
         if ring is not None:   # the figure and its note on the left, the ring that pictures it on the right
+            self.value.set_width_chars(5)   # "100%" whole: a cut "10…" reads as a different figure
             row = Gtk.Box(spacing=10, vexpand=True); words = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True, valign=Gtk.Align.CENTER)
             words.append(self.value); words.append(self.detail); row.append(words); ring.set_valign(Gtk.Align.CENTER); row.append(ring); self.append(row)
         else:
@@ -184,20 +208,36 @@ class DashboardView(Gtk.ScrolledWindow):
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         content.set_margin_top(28); content.set_margin_bottom(32); content.set_margin_start(PAGE_SIDE_MARGIN); content.set_margin_end(PAGE_SIDE_MARGIN); self.set_child(content)
         content.append(make_page_header("Dashboard", "What may need attention, and what your computer's numbers mean right now."))
+        # This computer in one line (model, Fedora, how long it has been on, the last software change) beside the three
+        # things most often started from here. Each button opens its page, where the usual confirmation follows.
+        self.on_check_updates: Callable[[], None] = lambda: None; self.on_free_space: Callable[[], None] = lambda: None
+        self.on_back_up: Callable[[], None] = lambda: None   # set by the window
+        top = Gtk.Box(spacing=14); top.add_css_class("dashboard-top")
+        self.system_line = Gtk.Label(label="", xalign=0, wrap=True, hexpand=True, valign=Gtk.Align.CENTER); self.system_line.add_css_class("system-strip"); top.append(self.system_line)
+        actions = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=3, min_children_per_line=1, column_spacing=8, row_spacing=8, halign=Gtk.Align.END, valign=Gtk.Align.CENTER)
+        actions.add_css_class("dashboard-actions")
+        for label, icon, tip, handler in (("Check for Updates", "ph-arrows-clockwise-symbolic", "Ask the software sources for new updates now", lambda *_a: self.on_check_updates()),
+                                          ("Free Up Space…", "ph-broom-symbolic", "See what can be cleaned up, and choose", lambda *_a: self.on_free_space()),
+                                          ("Back Up Now…", "ph-floppy-disk-symbolic", "Check what changed and back it up", lambda *_a: self.on_back_up())):
+            button = LabeledButton(label, icon); button.set_tooltip_text(tip); button.connect("clicked", handler); actions.append(button)
+        top.append(actions); content.append(top)
 
         # Stat tiles
         self.network_spark = Sparkline(maximum=None, formatter=format_rate)
         # A percentage is pictured as a ring that fills, coloured by how near it is to its limit.
         self.cpu_ring = RingGauge(); self.memory_ring = RingGauge(); self.drive_meter = RingGauge(); self.battery_meter = RingGauge()
+        self.temperature_ring = RingGauge(); self.gpu_ring = RingGauge(); self._gpu = GpuMeter()
         self.tiles = {
             "cpu": StatTile("application-x-firmware-symbolic", "CPU", ring=self.cpu_ring),
             "memory": StatTile("media-flash-symbolic", "Memory", ring=self.memory_ring),
             "storage": StatTile("drive-harddisk-symbolic", "Main drive", ring=self.drive_meter),
             "battery": StatTile("battery-full-symbolic", "Battery", ring=self.battery_meter),
             "network": StatTile("network-transmit-receive-symbolic", "Download", self.network_spark),
+            "temperature": StatTile("ph-thermometer-simple-symbolic", "Processor heat", ring=self.temperature_ring),
+            "gpu": StatTile("ph-graphics-card-symbolic", "Graphics", ring=self.gpu_ring),
         }
         for name, tile in self.tiles.items(): tile.add_css_class(f"tile-{name}")  # each tile's icon well has its own hue
-        self.tile_grid = Gtk.Grid(column_spacing=14, row_spacing=14, column_homogeneous=True); content.append(self.tile_grid)
+        self.tile_grid = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14); content.append(self.tile_grid)   # one even row of tiles per line
 
         # Insight grid
         self.grid = Gtk.Grid(column_spacing=16, row_spacing=16, column_homogeneous=True); content.append(self.grid)
@@ -207,7 +247,6 @@ class DashboardView(Gtk.ScrolledWindow):
             "power": self._build_power(), "changes": self._build_changes(), "week": self._build_week(),
         }
 
-        self.system_line = Gtk.Label(label="", xalign=0, wrap=True, selectable=True); self.system_line.add_css_class("dashboard-subtitle"); self.system_line.add_css_class("system-line"); content.append(self.system_line)
         settings = load_settings(); self.tile_order = settings.dashboard_tiles; self.card_order = settings.dashboard_cards
         self.set_layout("wide")
         self.refresh(include_static=True, include_storage=True)
@@ -356,16 +395,28 @@ class DashboardView(Gtk.ScrolledWindow):
 
     # ---- responsive layout ------------------------------------------------------
     def set_layout(self, layout: str, force: bool = False) -> None:
-        """Place the chosen tiles and cards for a width class: wide (3 columns), medium (2), narrow (1)."""
+        """Place the chosen tiles and cards for a width class: wide (3 columns), medium and compact (2), narrow (1)."""
         if (layout == self.layout and not force) or layout not in LAYOUTS: return
         self.layout = layout
-        for grid in (self.tile_grid, self.grid):
-            child = grid.get_first_child()
-            while child:
-                following = child.get_next_sibling(); grid.remove(child); child = following
-        for name, column, row, width, height in tile_placements(self.tile_order, layout): self.tile_grid.attach(self.tiles[name], column, row, width, height)
+        for row in list(self._tile_rows() if hasattr(self, "tile_grid") else ()):
+            tile = row.get_first_child()
+            while tile:
+                following = tile.get_next_sibling(); row.remove(tile); tile = following
+            self.tile_grid.remove(row)
+        child = self.grid.get_first_child()
+        while child:
+            following = child.get_next_sibling(); self.grid.remove(child); child = following
+        rows: dict[int, Gtk.Box] = {}
+        for name, _column, row, _width, _height in tile_placements(self.tile_order, layout):
+            if row not in rows: rows[row] = Gtk.Box(spacing=14, homogeneous=True); self.tile_grid.append(rows[row])
+            rows[row].append(self.tiles[name])
         for name, column, row, width, height in card_placements(self.card_order, layout): self.grid.attach(self.cards[name], column, row, width, height)
         self.tile_grid.set_visible(bool(self.tile_order)); self.grid.set_visible(bool(self.card_order))
+
+    def _tile_rows(self) -> list[Gtk.Widget]:
+        rows, row = [], self.tile_grid.get_first_child()
+        while row: rows.append(row); row = row.get_next_sibling()
+        return rows
 
     def set_choices(self, tiles: tuple[str, ...], cards: tuple[str, ...]) -> None:
         """Show these tiles and cards, in this order (from Customize Dashboard)."""
@@ -427,7 +478,12 @@ class DashboardView(Gtk.ScrolledWindow):
         metrics = {"cpu": self.collector.cpu_usage(), "memory": self.collector.memory_usage(), "uptime": self.collector.uptime()}
         if include_static:
             metrics["fedora"] = self.collector.fedora_version(); metrics["kernel"] = self.collector.kernel_version()
+            try: update["computer"] = self._hardware.computer()
+            except OSError: pass
         update["metrics"] = metrics
+        if "gpu" in self.tile_order:   # only when its tile is shown: reading a card is cheap, but not free
+            try: update["gpu"] = self._gpu.sample()
+            except OSError: update["gpu"] = None
         update["memory"] = read_memory_breakdown()
         if include_storage: update["storage"] = self._storage.main_storage()
         snapshot = None
@@ -600,6 +656,22 @@ class DashboardView(Gtk.ScrolledWindow):
                 name = current.ssid or current.interface_type or current.name  # "Ethernet" reads better than "Wired connection 1"
                 self.tiles["network"].show(format_rate(r.download) if r.download is not None else "Measuring…", f"Upload {format_rate(r.upload)} · {name}" if r.upload is not None else name)
 
+        parts = r.part_temperatures
+        if parts is not None:
+            processor = next(((value, limit) for name, value, limit in parts if name == "Processor"), None)
+            if processor is None:
+                self.tiles["temperature"].show("Unavailable", "No processor sensor found", True); self.temperature_ring.set_fraction(None)
+            else:
+                value, limit = processor; top = limit or 100.0
+                self.tiles["temperature"].show(f"{value:.0f} °C", f"Limit {top:.0f} °C" if limit else "Processor")
+                self.temperature_ring.set_fraction(min(value / top, 1.0), f"{value:.0f} °C of {top:.0f} °C", tone_for(value * 100 / top, warn=HOT_MARGIN_PERCENT, bad=95))
+        if "gpu" in self.tile_order:
+            gpu = r.gpu
+            if gpu is None: self.tiles["gpu"].show("No card", "No graphics card found", True); self.gpu_ring.set_fraction(None)
+            elif gpu.asleep: self.tiles["gpu"].show("Asleep", f"{gpu.maker} · saving power"); self.gpu_ring.set_fraction(0.0, "Asleep")
+            elif gpu.busy is None: self.tiles["gpu"].show("Measuring…", gpu.maker); self.gpu_ring.set_fraction(None)
+            else: self.tiles["gpu"].show(f"{gpu.busy:.0f}%", f"{gpu.maker} · busy"); self.gpu_ring.set_fraction(gpu.busy / 100, f"{gpu.busy:.0f}% busy", tone_for(gpu.busy))
+
     def _show_activity(self) -> None:
         hours = self._range_hours()
         if hours == 0 or self._saved_minutes is None:
@@ -763,8 +835,4 @@ class DashboardView(Gtk.ScrolledWindow):
         if self._readings.storage is not None or self._readings.batteries is not None: self._show_attention(self._readings)
 
     def _show_system(self, r: DashboardReadings) -> None:
-        parts = [r.metrics[key].value for key in ("fedora", "kernel") if key in r.metrics and r.metrics[key].available]
-        if "kernel" in r.metrics and r.metrics["kernel"].available: parts[-1] = f"Kernel {parts[-1]}"
-        uptime = r.metrics.get("uptime")
-        if uptime and uptime.available: parts.append(f"Up {uptime.value}")
-        self.system_line.set_label(" · ".join(parts))
+        self.system_line.set_label(system_strip(r, datetime.now()))

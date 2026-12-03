@@ -12,6 +12,8 @@ EXTENSIONDIR = $(DATADIR)/gnome-shell/extensions/$(EXTENSION_UUID)
 install:
 	install -d $(LIBDIR)/px_center $(DESTDIR)$(PREFIX)/bin $(DATADIR)/applications $(DATADIR)/icons/hicolor/scalable/apps $(DATADIR)/metainfo
 	install -m 0644 px_center/*.py $(LIBDIR)/px_center/
+	install -d $(LIBDIR)/px_center/icons
+	install -m 0644 px_center/icons/* $(LIBDIR)/px_center/icons/
 	printf '#!/usr/bin/sh\n# Run the installed PX-CENTER.\ncd %s/share/px-center && exec /usr/bin/python3 -m px_center.app "$$@"\n' "$(PREFIX)" > $(DESTDIR)$(PREFIX)/bin/px-center
 	chmod 0755 $(DESTDIR)$(PREFIX)/bin/px-center
 	install -m 0644 data/$(APP_ID).desktop $(DATADIR)/applications/$(APP_ID).desktop

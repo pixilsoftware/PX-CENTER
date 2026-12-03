@@ -10,6 +10,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk
 
 from px_center.software import SoftwareCollector, SoftwareItem, SoftwareScan, filter_items, format_size, sort_items
 from px_center.charts import MeterList
+from px_center.exact_change import exact
 from px_center.maintenance import offline_note, RemovalPreview, desktop_owner, flatpak_removal_step, package_removal_step, removal_preview
 from px_center.task_panel import FLATPAK_NOTE, TaskPanel, confirm, notice, make_outside_banner, refuse_if_busy
 from px_center.software_install import Candidate, InstallPreview, SearchResult, install_preview, install_step, search
@@ -244,6 +245,7 @@ class SoftwareView(Gtk.ScrolledWindow):
         if preview.problem:
             notice(self, f"{candidate.name} was not installed", preview.problem); return GLib.SOURCE_REMOVE
         step = install_step(candidate)
+        if candidate.kind == "rpm": step = exact(step, preview.plan)   # runs only if dnf would still do what is shown
         asks = ("You will be asked for your password." if candidate.kind == "rpm" else "You may be asked for your password." if candidate.scope == "system"
                 else "It is installed for your account only, so no password is needed.")
         body = ("\n".join(f"• {line}" for line in preview.lines) + (f"\n\n{preview.size[0].upper()}{preview.size[1:]}." if preview.size else "")
@@ -287,6 +289,7 @@ class SoftwareView(Gtk.ScrolledWindow):
         others = [package for package in preview.packages if package != name]
         body = (f"Removes the package {name}" + (f" and {len(others)} that depend on it or were installed only for it: {', '.join(others)}" if others else "")
                 + "." + (f" Frees {preview.freed}." if preview.freed else "") + " Files in your home folder are kept. You will be asked for your password." + offline_note([package_removal_step(name)]))
-        confirm(self, f"Remove {item.name}?", body, "Remove", lambda: self.task.run(f"Removing {item.name}", [package_removal_step(name)], lambda _r: self.refresh(), "remove.log"),
+        step = exact(package_removal_step(name), preview.plan)   # runs only if dnf would still remove exactly these
+        confirm(self, f"Remove {item.name}?", body, "Remove", lambda: self.task.run(f"Removing {item.name}", [step], lambda _r: self.refresh(), "remove.log"),
                 destructive=True)
         return GLib.SOURCE_REMOVE

@@ -2,6 +2,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -296,6 +297,52 @@ class RunningRecordTests(unittest.TestCase):
         while "started" not in lines and time.monotonic() < deadline: time.sleep(0.02)
         during = running_change(self.folder); worker.join(timeout=8)
         self.assertEqual((during.title, during.step), ("Installing updates", "Fedora packages")); self.assertIsNone(running_change(self.folder))
+
+    def test_an_administrator_step_runs_as_a_system_service_outside_the_session(self):
+        from px_center.update_installer import SYSTEM_PATH, outside_session
+        wrapped = outside_session(("pkexec", "dnf5", "remove", "--assumeyes", "x"), "px-center-step-1-2-0")
+        self.assertEqual(wrapped[:3], ("pkexec", "/usr/bin/systemd-run", "--unit=px-center-step-1-2-0"))
+        self.assertTrue({"--wait", "--pipe", "--collect", "--service-type=exec", f"--setenv=PATH={SYSTEM_PATH}"} <= set(wrapped))
+        self.assertEqual(wrapped[wrapped.index("--") + 1:], ("dnf5", "remove", "--assumeyes", "x"))   # the step itself, word for word
+        self.assertEqual(outside_session(("flatpak", "update", "-y"), "u"), ("flatpak", "update", "-y"))   # the person's own steps stay theirs
+
+    def test_the_installer_starts_the_service_and_records_it(self):
+        import json
+        from px_center.update_installer import RECORD_NAME
+        commands, records = [], []
+        def spawn(command, **kwargs):
+            commands.append(command); return subprocess.Popen(["sleep", "0.3"], **kwargs)
+        installer = UpdateInstaller(self.folder, spawn, restart_check=lambda: (), poll_seconds=0.01)
+        import px_center.update_installer as U
+        real_write = U.write_running
+        def remember(*args, **kwargs): real_write(*args, **kwargs); records.append(json.loads((self.folder / RECORD_NAME).read_text()))
+        with unittest.mock.patch.object(U, "write_running", remember):
+            installer.run([Step("Remove x", ("pkexec", "dnf5", "remove", "--assumeyes", "x")), Step("Apps", ("flatpak", "update", "-y"))], lambda _line: None)
+        self.assertEqual(commands[0][:2], ["pkexec", "/usr/bin/systemd-run"]); self.assertRegex(commands[0][2], r"^--unit=px-center-step-[0-9-]+$")
+        self.assertEqual(records[0]["unit"], commands[0][2].partition("=")[2])
+        self.assertEqual(commands[1], ["flatpak", "update", "-y"]); self.assertEqual(records[1]["unit"], "")
+        self.assertIn(f"$ {' '.join(commands[0])}", (self.folder / "task.log").read_text())   # the log shows what really ran
+
+    def test_a_step_whose_starter_is_gone_counts_while_its_service_runs(self):
+        import json
+        from px_center.update_installer import RECORD_NAME, running_change
+        record = {"title": "Installing updates", "step": "Fedora packages", "pid": 999999, "start": "1", "at": "2026-12-02T10:00:00", "unit": "px-center-step-20261202100000-5-0"}
+        (self.folder / RECORD_NAME).write_text(json.dumps(record))
+        asked = []
+        change = running_change(self.folder, active=lambda unit: (asked.append(unit), True)[1])
+        self.assertEqual((change.step, change.unit), ("Fedora packages", record["unit"])); self.assertEqual(asked, [record["unit"]])
+        self.assertIsNone(running_change(self.folder, active=lambda unit: False)); self.assertFalse((self.folder / RECORD_NAME).exists())
+        (self.folder / RECORD_NAME).write_text(json.dumps({**record, "unit": "sshd; rm"}))   # never a name of another service
+        self.assertIsNone(running_change(self.folder, active=lambda unit: True)); self.assertFalse((self.folder / RECORD_NAME).exists())
+
+    def test_the_service_state_is_read_from_systemd(self):
+        from types import SimpleNamespace
+        from px_center.update_installer import unit_active
+        asked = []
+        for state, expected in (("active", True), ("activating", True), ("inactive", False), ("failed", False), ("", False)):
+            self.assertEqual(unit_active("px-center-step-1", run=lambda arguments: (asked.append(arguments), SimpleNamespace(stdout=state + "\n"))[1]), expected, state)
+        self.assertEqual(asked[0], ["systemctl", "is-active", "--", "px-center-step-1.service"])
+        self.assertFalse(unit_active("px-center-step-1", run=lambda arguments: (_ for _ in ()).throw(OSError())))
 
     def test_the_lock_refuses_while_an_earlier_change_still_runs_and_opens_when_it_ends(self):
         from px_center.task_panel import ChangeLock

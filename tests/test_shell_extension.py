@@ -82,6 +82,15 @@ class ExtensionTests(unittest.TestCase):
         source = (EXTENSION / "extension.js").read_text(encoding="utf-8")
         self.assertIn("raw.desktop_widgets_small", source); self.assertIn("desktop_widgets_small: []", source)
 
+    def test_every_top_bar_figure_has_its_room_set_aside(self):
+        """A figure missing from WIDEST gave its label no text, and GNOME Shell stopped (seen headless on 2026-12-03)."""
+        import re
+        code = (EXTENSION / "extension.js").read_text(encoding="utf-8")
+        order = re.findall(r"'([a-z]+)'", re.search(r"const PANEL_ORDER = \[([^\]]*)\]", code).group(1))
+        widest = set(re.findall(r"([a-z]+): '", re.search(r"const WIDEST = \{([^}]*)\}", code).group(1)))
+        panel = set(re.findall(r"^    ([a-z]+): \{title:", re.search(r"const PANEL = \{(.*?)\n\};", code, re.S).group(1), re.M))
+        self.assertEqual(set(order) - widest, set()); self.assertEqual(set(order) - panel, set())
+
     def test_settings_page_offers_every_top_bar_figure(self):
         from px_center.settings import CHOICES
         from px_center.settings_view import PANEL_TITLES
@@ -227,13 +236,13 @@ class ManagerTests(unittest.TestCase):
         opened = []
         window = types.SimpleNamespace(page_names=lambda: ("dashboard", "sensors", "updates"), _navigate_to=opened.append,
                                        updates=types.SimpleNamespace(check=lambda fresh: opened.append(f"check online={fresh}")))
-        fake = types.SimpleNamespace(activate=lambda: opened.append("shown"), _main_window=lambda: window, show_mini=lambda: opened.append("mini"))
+        fake = types.SimpleNamespace(activate=lambda: opened.append("shown"), _main_window=lambda: window)
         line = lambda *arguments: types.SimpleNamespace(get_arguments=lambda: ["px-center", *arguments])
         PXCenter._on_command_line(fake, None, line("--page=sensors"))
         PXCenter._on_command_line(fake, None, line("--page=../../etc"))
         PXCenter._on_command_line(fake, None, line("--mini"))
         PXCenter._on_command_line(fake, None, line("--page=updates", "--check-updates"))
-        self.assertEqual(opened, ["shown", "sensors", "shown", "mini", "shown", "updates", "check online=True"])
+        self.assertEqual(opened, ["shown", "sensors", "shown", "shown", "shown", "updates", "check online=True"])
 
     def test_the_update_widget_gets_its_numbers_from_a_finished_check_only(self):
         from datetime import datetime

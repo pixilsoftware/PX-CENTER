@@ -94,6 +94,7 @@ class InstallPreview:
     size: str = ""                  # how much is downloaded, in the source's own words
     problem: str = ""               # why it is not offered; nothing is installed then
     warning: str = ""               # something else the install would cancel
+    plan: tuple[tuple[str, str], ...] = ()   # what dnf said it would do, which the install is held to (exact_change); () for Flatpak
 
 
 # ---- what counts as a match ------------------------------------------------------------------------------
@@ -351,7 +352,7 @@ def search(query: str, run: Run = _run, catalogue=None, flatpak_catalogue=None) 
 def rpm_install_preview(name: str, run: Run = _run) -> InstallPreview:
     """What 'dnf5 install' would do, answered "no" so nothing changes (no password needed)."""
     if not isinstance(name, str) or not SAFE_NAME.fullmatch(name): return InstallPreview(problem="This is not a package name that can be installed safely from here.")
-    result = _safe(run, ["dnf5", "install", "--assumeno", name])
+    result = _safe(run, ["dnf5", "install", "--refresh", "--assumeno", name])   # the same fresh lists the administrator's check reads (exact_change)
     if result is None: return InstallPreview(problem="Fedora's package tool (dnf5) is not available or took too long, so this could not be checked. Nothing was changed.")
     text = (result.stdout or "") + (result.stderr or "")
     if "is already installed" in text and "Installing:" not in text: return InstallPreview(problem="It is already installed.")
@@ -375,7 +376,8 @@ def rpm_install_preview(name: str, run: Run = _run) -> InstallPreview:
     size = re.search(r"Need to download ([\d.]+ \w+)", text); extra = re.search(r"([\d.]+ \w+) extra will be used", text)
     text_size = (f"{size.group(1)} to download" if size else "") + (f", {extra.group(1)} on the drive afterwards" if extra else "")
     warning = "A Fedora upgrade or update that is prepared and waiting for a restart would be cancelled by this." if "pending offline transaction" in text else ""
-    return InstallPreview(tuple(lines), text_size.lstrip(", "), warning=warning)
+    from px_center.exact_change import plan_of
+    return InstallPreview(tuple(lines), text_size.lstrip(", "), warning=warning, plan=plan_of(text))
 
 
 def flatpak_install_preview(candidate: Candidate, run: Run = _run) -> InstallPreview:

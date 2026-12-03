@@ -245,7 +245,8 @@ class PageBehaviorTests(unittest.TestCase):
         self.assertFalse(any(isinstance(widget, Adw.Clamp) for widget in self._descendants(view)))  # full width
         view.set_layout("narrow")
         self.assertEqual(view.grid.query_child(view.cards["panel"])[:2], (0, 0))
-        self.assertEqual(view.tile_grid.query_child(view.tiles["network"])[2], 2)  # last tile spans the row, no orphan
+        last = view.tiles["network"].get_parent()   # the last tile has a row of its own and fills it, no orphan
+        self.assertEqual((last.get_first_child(), last.get_last_child()), (view.tiles["network"], view.tiles["network"]))
         view.set_layout("wide")
         self.assertEqual(view.grid.query_child(view.cards["panel"]), (2, 0, 1, 5))  # a column beside all other cards
         self.assertEqual(view.grid.query_child(view.cards["activity"])[2], 2)
@@ -255,7 +256,7 @@ class PageBehaviorTests(unittest.TestCase):
         view = DashboardView(); view.set_layout("wide")
         view.set_choices(("battery", "cpu"), ("wifi", "memory"))
         self.assertIsNone(view.tiles["memory"].get_parent()); self.assertIsNone(view.cards["panel"].get_parent())
-        self.assertEqual(view.tile_grid.query_child(view.tiles["battery"])[:2], (0, 0))
+        self.assertIs(view.tile_grid.get_first_child().get_first_child(), view.tiles["battery"])
         self.assertEqual([view.grid.query_child(view.cards[name]) for name in ("wifi", "memory")], [(0, 0, 2, 1), (2, 0, 1, 1)])
         view.set_choices((), ()); self.assertFalse(view.tile_grid.get_visible()); self.assertFalse(view.grid.get_visible())
 
@@ -308,7 +309,12 @@ class CodecConfirmationTests(unittest.TestCase):
         with mock.patch("px_center.maintenance_view.confirm") as asked:
             view._confirm_codecs(sources, CodecPreview(problem="Installing the codecs would also remove vlc, which is not one of the media packages RPM Fusion replaces. Nothing was changed."))
             asked.assert_not_called(); self.assertTrue(view.sources_note.get_visible()); self.assertTrue(view.sources_note.get_label().startswith("Not installed: Installing the codecs would also remove vlc"))
-            view._confirm_codecs(sources, CodecPreview(("ffmpeg", "x264-libs"), ("ffmpeg-free",), "46 MiB to download", "A Fedora upgrade or update that is prepared and waiting for a restart would be cancelled by this."))
+            view._confirm_codecs(sources, CodecPreview(("ffmpeg", "x264-libs"), ("ffmpeg-free",), "46 MiB to download", "A Fedora upgrade or update that is prepared and waiting for a restart would be cancelled by this.",
+                                                    plan=(("install", "ffmpeg"), ("install", "x264-libs"), ("remove", "ffmpeg-free"))))
             asked.assert_called_once(); body = asked.call_args[0][2]
             self.assertIn("2 packages will be installed or updated (46 MiB to download).", body); self.assertIn("ffmpeg-free", body); self.assertIn("would be cancelled", body); self.assertIn("password", body)
             self.assertFalse(view.sources_note.get_visible()); self.assertFalse(view._codec_checking)
+            with mock.patch.object(view.task, "run") as ran:   # what runs is held to the plan that was shown
+                asked.call_args[0][4](); steps = ran.call_args[0][1]
+            from px_center.exact_change import GUARD
+            self.assertEqual(steps[0].command[4], GUARD); self.assertIn('["remove", "ffmpeg-free"]', steps[0].command[5])

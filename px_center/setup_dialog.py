@@ -8,7 +8,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango
 
-from px_center import setup_check
+from px_center import BETA_NOTE, setup_check
 from px_center.design_system import make_caption
 from px_center.task_panel import TaskPanel
 
@@ -28,13 +28,21 @@ class SetupDialog(Adw.Dialog):
             row = Adw.ActionRow(title=GLib.markup_escape_text(gap.title), subtitle=GLib.markup_escape_text(gap.explanation)); row.set_subtitle_lines(3)   # rows read markup: "&" must be escaped
             row.add_prefix(Gtk.Image.new_from_icon_name(gap.icon))
             mark = Gtk.Label(label="Password" if gap.password else "", ellipsize=Pango.EllipsizeMode.END); mark.add_css_class("dim-label"); row.add_suffix(mark)
+            if gap.key == "login":   # a suggestion, not a need: its own switch, on unless the person turns it off
+                self.login_switch = Gtk.Switch(active=True, valign=Gtk.Align.CENTER); row.add_suffix(self.login_switch); row.set_activatable_widget(self.login_switch)
+                self.login_switch.update_property([Gtk.AccessibleProperty.LABEL], [gap.title])
             self.marks[gap.key] = mark; self.rows.append(row)
+        # The person allows these knowingly: Allow stays off until they say they take responsibility for them.
+        self.agree = Gtk.CheckButton(child=Gtk.Label(label="I understand what these permissions allow, and I take responsibility for giving them.", wrap=True, xalign=0))
+        self.agree.connect("toggled", lambda button: self.allow.set_sensitive(button.get_active()))
+        body.append(self.agree)
+        beta = make_caption(BETA_NOTE); beta.add_css_class("beta-note"); body.append(beta)
         self.task = TaskPanel(); body.append(self.task)
         self.note = make_caption(""); self.note.set_visible(False); body.append(self.note)
         buttons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         self.never = Gtk.Button(label="Don't Ask Again"); self.never.add_css_class("flat"); self.never.connect("clicked", self._never); buttons.append(self.never)
         self.later = Gtk.Button(label="Not Now"); self.later.connect("clicked", lambda *_a: self.close()); buttons.append(self.later)
-        self.allow = Gtk.Button(label="Allow All"); self.allow.add_css_class("suggested-action"); self.allow.connect("clicked", self._allow); buttons.append(self.allow)
+        self.allow = Gtk.Button(label="Allow All", sensitive=False); self.allow.add_css_class("suggested-action"); self.allow.connect("clicked", self._allow); buttons.append(self.allow)
         body.append(buttons)
         toolbar = Adw.ToolbarView(); toolbar.add_top_bar(Adw.HeaderBar()); toolbar.set_content(body); self.set_child(toolbar)
 
@@ -42,7 +50,11 @@ class SetupDialog(Adw.Dialog):
         self.on_never(); self.close()
 
     def _allow(self, *_args) -> None:
-        for button in (self.allow, self.later, self.never): button.set_sensitive(False)
+        if not self.agree.get_active(): return
+        for button in (self.allow, self.later, self.never, self.agree): button.set_sensitive(False)
+        self.skipped = {"login"} if hasattr(self, "login_switch") and not self.login_switch.get_active() else set()
+        if hasattr(self, "login_switch"): self.login_switch.set_sensitive(False)
+        self.gaps = [gap for gap in self.gaps if gap.key not in self.skipped]
         def work() -> None:
             quiet = setup_check.give_without_password(self.gaps)   # the extension: no password
             GLib.idle_add(self._then_password, quiet)
@@ -68,6 +80,7 @@ class SetupDialog(Adw.Dialog):
 
     def _show_result(self, left: set[str]) -> bool:
         relogin = False
+        for key in getattr(self, "skipped", ()): self.marks[key].set_label("Skipped")
         for gap in self.gaps:
             # Looked at again: gone means given. A new group and a new extension count only from the next login, so for those
             # the step having worked is what says so.

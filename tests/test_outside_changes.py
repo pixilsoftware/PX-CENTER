@@ -83,6 +83,14 @@ class FindTests(unittest.TestCase):
             self.assertIsNone(O.find(proc, own={100, 120}, locks=(), run=_idle))
             self.assertEqual(O.find(proc, own={100}, locks=(), run=_idle).pid, 121)   # without the record it would be a stranger
 
+    def test_the_apps_step_running_as_a_service_after_a_restart_is_not_a_stranger(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            proc = self._proc(Path(temporary))
+            _process(proc, 130, ["dnf5", "upgrade", "--assumeyes"], 1, group="0::/system.slice/px-center-step-20261202-5-0.service")
+            self.assertIsNone(O.find(proc, own={100}, locks=(), run=_idle))
+            _process(proc, 131, ["dnf5", "upgrade", "--assumeyes"], 1, group="0::/system.slice/run-r1234.service")   # someone's own systemd-run
+            self.assertEqual(O.find(proc, own={100}, locks=(), run=_idle).pid, 131)
+
     def test_nothing_running_and_an_unreadable_proc_are_quiet(self):
         with tempfile.TemporaryDirectory() as temporary:
             proc = self._proc(Path(temporary)); _process(proc, 5, ["bash"]); _process(proc, 6, ["packagekitd"])
@@ -200,5 +208,7 @@ class HoldBackTests(unittest.TestCase):
                           lambda: updates._run(["dnf5", "--cacheonly", "-q", "repoquery", "--upgrades"], None)):
                 with self.assertRaises(O.PackagesBusy): start()
             self.assertIsNone(maintenance._safe(maintenance._run, ["dnf5", "remove", "--assumeno", "x"]))   # callers that cope with a slow read cope with this
-            run.assert_not_called(); popen.assert_not_called()
-            maintenance._run(["dnf5", "-q", "repolist", "--all", "--json"]); run.assert_called_once()        # a command that never waits is still run
+            # Only dnf calls count: another test's background thread may run something else while subprocess is patched.
+            dnf_calls = lambda mocked: [c for c in mocked.call_args_list if c.args and list(c.args[0])[:1] == ["dnf5"]]
+            self.assertEqual(dnf_calls(run), []); self.assertEqual(dnf_calls(popen), [])
+            maintenance._run(["dnf5", "-q", "repolist", "--all", "--json"]); self.assertEqual(len(dnf_calls(run)), 1)   # a command that never waits is still run

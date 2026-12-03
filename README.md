@@ -89,6 +89,14 @@ Fedora version (off unless turned on in Settings), and searching for software. O
 background (activity history, Wi-Fi data tracking, status for your own phone over Tailscale) are off until you turn
 them on, and keep their data in your home folder, readable only by you.
 
+## Beta
+
+PX-CENTER is in beta and still being tested. Use it at your own risk: Pixil Software is not responsible for any results or
+damage that come from using it. Every change to the computer is listed and asked for first.
+
 ## License
 
 MIT, © 2026 Pixil Software. See [LICENSE](LICENSE).
+
+The menu icons are from [Phosphor Icons](https://phosphoricons.com) (MIT, © 2023 Phosphor Icons); their licence is in
+`px_center/icons/LICENSE-phosphor.txt`.

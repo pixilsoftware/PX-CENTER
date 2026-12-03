@@ -73,7 +73,7 @@ cards. With the original order, a narrow window still shows attention first.
 
 ## Outside the window
 
-The Mini View and the GNOME Shell extension show the same figures in the same words as the
+The GNOME Shell extension shows the same figures in the same words as the
 Dashboard (`quick_readings.describe`, `readings.js describe`): missing values read
 "Unavailable" or "…", never 0. Desktop widgets are dark translucent cards so they stay readable
 on any wallpaper.

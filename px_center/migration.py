@@ -22,15 +22,27 @@ def _home(variable: str, default: str) -> Path:
     return Path(os.environ.get(variable) or Path.home() / default)
 
 
+MOVED_MARK = ".moved-from-my-fedora-center"
+
+
 def move_old_data(config_home: Path | None = None, state_home: Path | None = None) -> list[str]:
-    """Copy the former settings and history folders to the new names, once: only when the new folder does not exist yet.
-    The old folders are left in place. Returns the folders copied. Never raises: a copy that fails starts fresh."""
+    """Copy the former settings and history folders to the new names, once (a mark in the new folder says it was done).
+    Each file or folder the new one lacks is copied; one already there is newer and kept, so a new folder made before
+    this ran (by the top bar extension, say) does not stop the move. The old folders are left in place. Returns the
+    folders copied into. Never raises: a copy that fails starts fresh."""
     moved = []
     for home in (config_home or _home("XDG_CONFIG_HOME", ".config"), state_home or _home("XDG_STATE_HOME", ".local/state")):
         old, new = home / OLD, home / NEW
         try:
-            if old.is_dir() and not new.exists():
-                shutil.copytree(old, new, symlinks=True); new.chmod(0o700); moved.append(str(new))
+            if not old.is_dir() or (new / MOVED_MARK).exists(): continue
+            new.mkdir(mode=0o700, parents=True, exist_ok=True); new.chmod(0o700)
+            for entry in old.iterdir():
+                target = new / entry.name
+                if target.exists() or target.is_symlink(): continue
+                if entry.is_dir() and not entry.is_symlink(): shutil.copytree(entry, target, symlinks=True)
+                else: shutil.copy2(entry, target, follow_symlinks=False)
+            (new / MOVED_MARK).write_text("Settings and history were copied here from the app's former name.\n")
+            moved.append(str(new))
         except OSError:
             pass
     return moved

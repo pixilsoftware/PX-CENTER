@@ -38,8 +38,10 @@ def journal_closed(groups: Callable[[], list[int]] = os.getgroups, name_of: Call
     return not names & set(JOURNAL_GROUPS)
 
 
-def find_gaps(power_locked: Callable[[], bool] | None = None, journal: Callable[[], bool] = journal_closed, extension=None, leftovers: Callable[[], dict] | None = None) -> list[Gap]:
-    """Every gap on this computer, in the order shown. Each check is cheap and needs no password; one that fails is skipped."""
+def find_gaps(power_locked: Callable[[], bool] | None = None, journal: Callable[[], bool] = journal_closed, extension=None, leftovers: Callable[[], dict] | None = None,
+              offer_login: bool = False, opens_at_login: Callable[[], bool] | None = None) -> list[Gap]:
+    """Every gap on this computer, in the order shown. Each check is cheap and needs no password; one that fails is skipped.
+    ``offer_login`` adds the suggestion to open PX-CENTER at login (made once, on the first run), unless it already does."""
     gaps: list[Gap] = []
     try:
         if power_locked is None:
@@ -80,6 +82,14 @@ def find_gaps(power_locked: Callable[[], bool] | None = None, journal: Callable[
                             "user-trash-symbolic", False, True))
     except Exception:
         pass
+    try:
+        if offer_login:
+            from px_center import self_start
+            if not (opens_at_login or self_start.is_on)():
+                gaps.append(Gap("login", "Open PX-CENTER when you log in", "Recommended: its readings, history and reminders are there from the "
+                                "start, without opening it each time. You can switch it off in Settings.", "system-run-symbolic", False, False))
+    except Exception:
+        pass
     return gaps
 
 
@@ -109,6 +119,9 @@ def give_without_password(gaps: list[Gap], extension=None) -> dict[str, bool]:
             if gap.key == "old_install":
                 from px_center import migration
                 results[gap.key] = migration.remove_old(); continue
+            if gap.key == "login":
+                from px_center import self_start
+                results[gap.key] = self_start.turn_on(); continue
             results[gap.key] = extension.install() if gap.key == "extension" else extension.turn_extensions_on() if gap.key == "extensions_off" else False
         except Exception: results[gap.key] = False
     return results

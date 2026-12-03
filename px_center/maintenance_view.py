@@ -9,6 +9,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from px_center.design_system import LoadingBody, make_page_header, make_page_banner, PAGE_SIDE_MARGIN, LabeledButton, make_caption, make_detail_expander, make_insight_card, make_insight_meta, make_page_container, esc
+from px_center.exact_change import exact
 from px_center.maintenance import (CleanupItem, RemovalPreview, removal_preview, FirmwareUpdate, Repository, SoftwareSources, check_new_release, cleanup_items, fedora_release, offline_note, codec_steps, codec_preview, CodecPreview,
                                           firmware_install_step, firmware_refresh_step, firmware_updates, flathub_steps, offline_pending, offline_reboot_step, power_problem,
                                           repository_step, rpmfusion_step, software_sources, upgrade_download_step)
@@ -39,6 +40,11 @@ def _button(label: str, callback, suggested: bool = False) -> Gtk.Button:
     if suggested: button.add_css_class("suggested-action")
     button.connect("clicked", lambda *_a: callback()); return button
 
+
+def held_to(steps, preview) -> list:
+    """The cleanup's steps, its package removal held to what the preview showed (exact_change)."""
+    if preview is None: return list(steps)
+    return [exact(step, preview.plan) if step.command[:3] == ("pkexec", "dnf5", "remove") else step for step in steps]
 
 class MaintenanceView(Gtk.ScrolledWindow):
     def __init__(self) -> None:
@@ -214,7 +220,7 @@ class MaintenanceView(Gtk.ScrolledWindow):
         label = item.steps[0].label if len(item.steps) == 1 else item.steps[0].label.split(" (")[0]  # two steps (yours, system-wide): one question
         password = " You will be asked for your password." if any(step.command[:1] == ("pkexec",) for step in item.steps) else ""
         confirm(self, f"{label}?", f"{item.detail}{listed} This cannot be undone from here.{password}{offline_note(item.steps)}", label.split()[0],
-                lambda: self.task.run(running_title(label), list(item.steps), lambda _r: self.load(), "cleanup.log"), destructive=True)
+                lambda: self.task.run(running_title(label), held_to(item.steps, preview), lambda _r: self.load(), "cleanup.log"), destructive=True)
         return GLib.SOURCE_REMOVE
 
     # ---- sources and codecs -----------------------------------------------------------------
@@ -297,7 +303,7 @@ class MaintenanceView(Gtk.ScrolledWindow):
             if preview.nothing: self.load()
             return GLib.SOURCE_REMOVE
         self.sources_note.set_visible(False)
-        steps = codec_steps(sources)
+        steps = [exact(step, preview.plan) for step in codec_steps(sources)]   # runs only if dnf would still do what is shown
         confirm(self, "Install multimedia codecs?", "Lets this computer play more video and audio formats, and lets the graphics chip do the video work so playback uses less battery.\n\n"
                 + preview.summary + "\n\nYou will be asked for your password." + (f"\n\n{preview.warning}" if preview.warning else ""), "Install",
                 lambda: self.task.run("Installing multimedia codecs", steps, lambda _r: self.load(), "codecs.log"))

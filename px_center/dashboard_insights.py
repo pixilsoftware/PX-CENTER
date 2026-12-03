@@ -531,13 +531,13 @@ def card_placements(cards: tuple[str, ...] | list[str], layout: str) -> list[tup
     """(name, column, row, width, height) for the shown cards, in their chosen order.
 
     Wide: the attention panel, when shown, is a column on the right beside the other cards.
-    Medium: two columns. Narrow: one column."""
+    Medium (and compact, which differs only in its tiles): two columns. Narrow: one column."""
     cards = list(cards)
     if layout == "narrow":
         # With the original order, attention comes first on a narrow screen; a custom order is kept as chosen.
         if tuple(cards) == DEFAULT_CARD_ORDER: cards = ["panel"] + [name for name in cards if name != "panel"]
         return [(name, 0, index, 1, 1) for index, name in enumerate(cards)]
-    if layout == "medium":
+    if layout in ("medium", "compact"):
         return _flow(cards, 2, CARD_SPANS["medium"])[0]
     if "panel" in cards:
         others = [name for name in cards if name != "panel"]
@@ -546,12 +546,20 @@ def card_placements(cards: tuple[str, ...] | list[str], layout: str) -> list[tup
     return _flow(cards, 3, CARD_SPANS["wide_without_panel"])[0]
 
 
+TILE_SPAN = 60   # a row's width in notional columns: 1 to 5 tiles share it evenly
+TILES_PER_ROW = {"wide": 5, "medium": 5, "compact": 3, "narrow": 2}   # 200 points each must fit beside the menu
+
+
 def tile_placements(tiles: tuple[str, ...] | list[str], layout: str) -> list[tuple[str, int, int, int, int]]:
-    """One row of tiles; in narrow windows two per row, an odd last tile spanning both."""
-    tiles = list(tiles)
-    if layout != "narrow":
-        return [(name, index, 0, 1, 1) for index, name in enumerate(tiles)]
-    return _flow(tiles, 2, {})[0]
+    """(name, column, row, width, height) for the tiles, in their order: rows as even as can be (seven make 4 and 3), at
+    most as many to a row as fit the width class, each row filling the width with tiles of one size."""
+    tiles = list(tiles); limit = TILES_PER_ROW.get(layout, 5)
+    if not tiles: return []
+    rows = -(-len(tiles) // limit); placements = []; start = 0
+    for row in range(rows):
+        count = len(tiles) // rows + (1 if row < len(tiles) % rows else 0); span = TILE_SPAN // count
+        placements += [(name, index * span, row, span, 1) for index, name in enumerate(tiles[start:start + count])]; start += count
+    return placements
 
 
 

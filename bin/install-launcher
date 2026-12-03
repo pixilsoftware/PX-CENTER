@@ -26,11 +26,6 @@ Terminal=false
 Categories=GTK;GNOME;System;Monitor;
 Keywords=Fedora;system;performance;storage;network;services;updates;dashboard;
 StartupNotify=true
-Actions=mini;
-
-[Desktop Action mini]
-Name=Mini View
-Exec="$project_dir/bin/px-center" --mini
 EOF
         printf 'Installed launcher: %s\n' "$launcher"
         printf 'Installed icon: %s\n' "$icon"
@@ -52,3 +47,9 @@ EOF
         exit 2
         ;;
 esac
+
+# A per-user icon cache that predates the icon hides it (the desktop shows a stand-in), so refresh one that exists.
+theme_dir="${XDG_DATA_HOME:-"$HOME/.local/share"}/icons/hicolor"
+if [ -e "$theme_dir/icon-theme.cache" ] && command -v gtk-update-icon-cache >/dev/null; then
+    gtk-update-icon-cache --force --ignore-theme-index --quiet -- "$theme_dir" || true
+fi

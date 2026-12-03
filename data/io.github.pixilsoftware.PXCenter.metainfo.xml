@@ -8,6 +8,7 @@
   <description>
     <p>A local system center for Fedora: a dashboard of what may need attention, live performance per device, apps grouped over their processes with optional controls, sensors and drive health, storage review and cleanup, updates and firmware, software sources and codecs, services, startup timing, network usage and journal events.</p>
     <p>Reading needs no administrator rights and stays on this computer. Changes such as installing updates or firmware, removing software, cleaning up, turning on repositories or upgrading Fedora run only when you ask, after a confirmation that lists what will change; system changes ask for your password. Online checks contact servers only when you start them. Background recording and Wi-Fi tracking are off until you turn them on.</p>
+    <p>PX-CENTER is in beta and still being tested; use it at your own risk.</p>
   </description>
   <developer id="io.github.pixilsoftware">
     <name>PX-CENTER</name>

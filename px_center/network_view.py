@@ -87,6 +87,8 @@ class NetworkView(NetworkWidgetsMixin, NetworkBudgetMixin, NetworkTrackingMixin,
         self.history = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, hexpand=True)
         self.details_view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, hexpand=True)
         self.views.add_titled(self.overview, "overview", "Overview")
+        from px_center.speed_view import SpeedTestView
+        self.speed = SpeedTestView(); self.views.add_titled(self.speed, "speed", "Speed Test")   # how good the internet is, on request
         self.views.add_titled(self.history, "history", "Usage History")
         self.views.add_titled(self.details_view, "details", "Connection Details")
         self.tools_view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, hexpand=True)

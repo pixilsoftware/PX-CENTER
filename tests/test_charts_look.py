@@ -196,6 +196,20 @@ class MigrationTests(unittest.TestCase):
             self.assertEqual(migration.move_old_data(config, state), [])                          # once only: newer settings are never overwritten
             self.assertEqual((config / "px-center" / "settings.json").read_text(), '{"x": 2}')
 
+    def test_a_new_folder_made_before_the_move_still_gets_what_it_lacks(self):
+        import tempfile
+        from pathlib import Path
+        from px_center import migration
+        with tempfile.TemporaryDirectory() as temporary:
+            state = Path(temporary) / "state"; old, new = state / "my-fedora-center", state / "px-center"
+            old.mkdir(parents=True); (old / "remote-key").write_text("k"); (old / "updates.json").write_text("old")
+            new.mkdir(); (new / "updates.json").write_text("new")       # already written under the new name: kept
+            self.assertEqual(migration.move_old_data(Path(temporary) / "config", state), [str(new)])
+            self.assertEqual((new / "remote-key").read_text(), "k"); self.assertEqual((new / "updates.json").read_text(), "new")
+            (new / "remote-key").unlink()
+            self.assertEqual(migration.move_old_data(Path(temporary) / "config", state), [])   # once only, even then
+            self.assertFalse((new / "remote-key").exists())
+
     def test_the_old_install_is_found_and_services_that_were_on_come_back_under_the_new_name(self):
         import tempfile
         from pathlib import Path

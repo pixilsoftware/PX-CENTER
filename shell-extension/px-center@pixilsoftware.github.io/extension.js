@@ -20,7 +20,7 @@ const APP_ID = 'io.github.pixilsoftware.PXCenter';
 const POSITIONS = ['left', 'center', 'right'];   // panel_position in settings.json is an index into this
 // The widest text each top bar figure usually has. Room for it is kept, so the bar does not shift every time a number
 // gains or loses a digit; a rarer, wider value (100%) still fits, it just takes its extra room for that moment.
-const WIDEST = {cpu: '99%', memory: '99%', temperature: '99°C', download: '↓999K', upload: '↑999K', battery: '99%', power: '9.5W', storage: '99%', load: '9.9'};
+const WIDEST = {cpu: '99%', memory: '99%', temperature: '99°C', download: '↓999K', upload: '↑999K', session: '⇅99.9G', battery: '99%', power: '9.5W', storage: '99%', load: '9.9'};
 const ORDER = ['cpu', 'memory', 'network', 'battery', 'storage', 'temperature', 'system', 'apps', 'gpu', 'wifi', 'updates'];
 // The page of the app that a click on each widget opens.
 const PAGES = {cpu: 'performance', memory: 'performance', network: 'network', battery: 'hardware', storage: 'storage', temperature: 'sensors',
@@ -49,7 +49,7 @@ const NEUTRAL = [0.51, 0.63, 0.76];
 const toneColor = chart => TONES[chartTone(chart)] ?? NEUTRAL;
 const DETAIL_LINES = 2;   // every card keeps room for this many small lines
 const BLUR_WIDTH = 40;   // the wallpaper is shrunk to this many pixels across to blur it; smaller is blurrier
-const PANEL_ORDER = ['cpu', 'memory', 'temperature', 'download', 'upload', 'battery', 'power', 'storage', 'load'];
+const PANEL_ORDER = ['cpu', 'memory', 'temperature', 'download', 'upload', 'session', 'battery', 'power', 'storage', 'load'];
 // What the top bar can show: its name in the menu, the short name written before its number in the bar (none where the
 // number says what it is: 58°C, ↓1.2M, 9W), its small icon (only the battery, which everyone knows) and the reading it needs.
 const PANEL = {
@@ -58,6 +58,7 @@ const PANEL = {
     temperature: {title: 'Temperature', label: null, icon: null, needs: 'temperature'},
     download: {title: 'Download speed', label: null, icon: null, needs: 'network'},
     upload: {title: 'Upload speed', label: null, icon: null, needs: 'network'},
+    session: {title: 'Internet this session', label: null, icon: null, needs: 'network'},
     battery: {title: 'Battery', label: null, icon: 'battery-full-symbolic', needs: 'battery'},
     power: {title: 'Power use', label: null, icon: null, needs: 'battery'},
     storage: {title: 'Main drive', label: 'DISK', icon: null, needs: 'storage'},
@@ -265,7 +266,6 @@ class Indicator extends PanelMenu.Button {
         this.menu.addMenuItem(this._widgetsSwitch);
         this._tidy = this.menu.addAction('Tidy Widgets', () => this._extension.tidyWidgets());
         this.menu.addAction('Check for Updates', () => launch(null, 'updates', ' --check-updates'));
-        this.menu.addAction('Mini View', () => launch('mini'));
         this.menu.connect('open-state-changed', (_menu, open) => { if (open) this._extension._tick(); });  // fill every row at once
         this.menu.addAction('Open PX-CENTER', () => launch());
         this.setItems([]);
@@ -312,7 +312,7 @@ class Indicator extends PanelMenu.Button {
     // Keep room for a figure's usual widest text, measured in the bar's own font, so the bar holds still.
     _keepRoom(key, entry, units) {
         const widest = key === 'temperature' && units.fahrenheit ? '199°F' : (key === 'download' || key === 'upload') && units.bits ? `${WIDEST[key]}b` : WIDEST[key];
-        if (entry.roomFor === widest || !entry.label.get_stage()) return;
+        if (typeof widest !== 'string' || entry.roomFor === widest || !entry.label.get_stage()) return;   // a figure without a width set aside keeps its own size
         entry.label.style = null; entry.label.text = widest;
         const [, natural] = entry.label.get_preferred_width(-1);
         // The room is kept through the label's own style: forcing a size on the actor instead makes the shell stop with an error.
@@ -734,9 +734,21 @@ class DesktopWidgets {
     }
 }
 
+// The count of internet used in this login session, kept on disk so a screen lock (which turns extensions off) does not
+// reset it. A login is told apart by its session number and the computer's boot, so a new login starts from zero.
+function sessionStore() {
+    let boot = '';
+    try { const [ok, bytes] = GLib.file_get_contents('/proc/sys/kernel/random/boot_id'); if (ok) boot = new TextDecoder().decode(bytes).trim(); } catch { /* none */ }
+    const id = `${boot}/${GLib.getenv('XDG_SESSION_ID') ?? ''}`, path = GLib.build_filenamev([stateDir(), 'session-usage.json']);
+    return {
+        load() { const saved = readJson(path); return saved.id === id && Number.isFinite(saved.rx) ? saved : null; },
+        save(session) { try { writeJson(path, {...session, id}); } catch (error) { logError(error, 'PX-CENTER: could not keep the session count'); } },
+    };
+}
+
 export default class PXCenterExtension extends Extension {
     enable() {
-        this._sampler = new Sampler();
+        this._sampler = new Sampler(sessionStore());
         this._choices = null;
         this._monitor = Gio.File.new_for_path(configDir()).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
         // The app saves by renaming a temporary file over settings.json, so a rename counts too.

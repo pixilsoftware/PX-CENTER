@@ -20,6 +20,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.1" date="2026-12-03">
+      <description>
+        <p>Terms of use, asked once on first start and shown in Settings. The speed test judges a busy line more fairly.</p>
+      </description>
+    </release>
     <release version="0.6.0" date="2026-12-03">
       <description>
         <p>A speed test for the internet connection, a sidebar that folds with new icons, more on the dashboard, Settings in tabs, and updating PX-CENTER from Settings.</p>

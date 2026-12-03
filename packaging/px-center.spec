@@ -1,5 +1,5 @@
 Name:           px-center
-Version:        0.6.0
+Version:        0.6.1
 Release:        1%{?dist}
 Summary:        See what needs attention on your Fedora computer
 License:        MIT
@@ -75,6 +75,10 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/gnome-shell/extensions/px-center@pixilsoftware.github.io/
 
 %changelog
+* Thu Dec 03 2026 Pixil Software <noreply@localhost> - 0.6.1-1
+- Terms of use are asked once on first start and shown again in Settings.
+- The speed test judges a busy line by the delay it adds, so a small rise is no longer called choking.
+
 * Thu Dec 03 2026 Pixil Software <noreply@localhost> - 0.6.0-1
 - Network gains a Speed Test: download, upload, delay idle and busy, jitter and lost packets, with live charts and what
   the connection is good for.

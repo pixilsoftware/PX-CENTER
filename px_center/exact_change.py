@@ -74,8 +74,6 @@ def exact(step: Step, plan: tuple[tuple[str, str], ...]) -> Step:
 
 def shown_command(command: tuple[str, ...] | list[str]) -> str:
     """The command as the log and the progress card show it: the guard by name, not its program text."""
-    words = list(command)
-    if "-c" in words:
-        at = words.index("-c")
-        if at + 1 < len(words) and words[at + 1] == GUARD: words[at + 1] = f"'{SHOWN}'"
-    return " ".join(words)
+    from px_center.verified_install import HELPER
+    names = {GUARD: f"'{SHOWN}'", HELPER: "'PX-CENTER: check the downloaded files'"}
+    return " ".join(names.get(word, word) for word in command)

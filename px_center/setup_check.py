@@ -9,6 +9,7 @@ from __future__ import annotations
 import getpass
 import grp
 import os
+import pwd
 import shlex
 from dataclasses import dataclass
 from typing import Callable
@@ -91,8 +92,8 @@ def password_step(gaps: list[Gap], user: str | None = None) -> Step | None:
     parts = []
     keys = {gap.key for gap in gaps if gap.password}
     if "journal" in keys:
-        name = user or getpass.getuser()
-        if not name or not name.replace("-", "").replace("_", "").replace(".", "").isalnum(): return None   # never a name that could be read as more than a name
+        name = user or pwd.getpwuid(os.getuid()).pw_name   # the account itself, never a name taken from the environment
+        if not name or name.startswith("-") or not name.replace("-", "").replace("_", "").replace(".", "").isalnum(): return None   # never a name that could be read as more than a name
         parts.append(f"/usr/sbin/usermod -aG systemd-journal {shlex.quote(name)}")
     if not parts: return None
     return Step("Give what this app needs", ("pkexec", "/usr/bin/sh", "-c", " && ".join(f"( {part} )" for part in parts)),

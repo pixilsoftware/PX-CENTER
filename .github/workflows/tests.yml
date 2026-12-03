@@ -1,0 +1,27 @@
+# The whole test suite on every pull request and every push, on Fedora with GTK, so a broken change is seen before
+# it is merged. Only Fedora's own packages and GitHub's checkout action are used.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    container: registry.fedoraproject.org/fedora:45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install what the app and its tests need
+        run: dnf5 -y -q install python3 python3-gobject python3-rpm gtk4 libadwaita gjs mutter desktop-file-utils libappstream-glib dbus-daemon iputils
+      - name: Run the tests on a hidden display
+        run: |
+          dbus-run-session -- bash -c '
+            mutter --headless --wayland --no-x11 --virtual-monitor 1280x800 --wayland-display px-tests >/dev/null 2>&1 &
+            sleep 3
+            WAYLAND_DISPLAY=px-tests GDK_BACKEND=wayland python3 -B -m unittest discover -s tests'
+      - name: Check the desktop file and the app's description
+        run: |
+          desktop-file-validate data/io.github.pixilsoftware.PXCenter.desktop
+          appstream-util validate-relax --nonet data/io.github.pixilsoftware.PXCenter.metainfo.xml

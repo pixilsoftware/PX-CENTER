@@ -4,8 +4,11 @@ how long each page took to fill in, and the errors the app itself ran into. Noth
 saves the file and decides what to do with it."""
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 import getpass
 import os
+import pwd
 import socket
 import sys
 import threading
@@ -34,23 +37,30 @@ def error_log_path(environ: dict[str, str] | None = None) -> Path:
     return state_directory(environ) / "errors.log"
 
 
-def _identity() -> tuple[str, str, str]:
-    try: user = getpass.getuser()
+_NETWORK_NAMES: tuple[str, ...] | None = None
+
+
+def _identity() -> tuple[str, str, str, tuple[str, ...]]:
+    try: user = pwd.getpwuid(os.getuid()).pw_name
     except Exception: user = ""
     try: host = socket.gethostname()
     except Exception: host = ""
-    return user, host, str(Path.home())
+    global _NETWORK_NAMES
+    if _NETWORK_NAMES is None:   # asked once: errors can come often, and the saved networks rarely change
+        from px_center.system_report import network_names
+        _NETWORK_NAMES = network_names()
+    return user, host, str(Path.home()), _NETWORK_NAMES
 
 
 def record_error(text: str, path: Path | None = None, now: datetime | None = None, limit: int = ERROR_LOG_LIMIT) -> None:
     """Append one error to the app's own log, with what identifies the person taken out. Never raises:
     failing to note an error must not become a second error."""
     try:
-        path = path or error_log_path(); path.parent.mkdir(parents=True, exist_ok=True)
+        path = path or error_log_path()
         entry = f"--- {(now or datetime.now()):%Y-%m-%d %H:%M:%S} · version {__version__}\n{scrub(text.rstrip(), *_identity())}\n\n"
         old = path.read_text(encoding="utf-8", errors="replace") if path.exists() else ""
         kept = (old + entry)[-limit:]
-        temporary = path.with_name(path.name + ".tmp"); temporary.write_text(kept, encoding="utf-8"); temporary.chmod(0o600); os.replace(temporary, path)
+        write_private(path, kept)
     except Exception:
         pass
 

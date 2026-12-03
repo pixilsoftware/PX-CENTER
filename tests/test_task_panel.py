@@ -13,7 +13,7 @@ class ChangeLockTests(unittest.TestCase):
     def test_one_change_at_a_time(self):
         lock = ChangeLock()
         self.assertTrue(lock.begin("Installing updates")); self.assertFalse(lock.begin("Removing kernels"))
-        self.assertEqual(lock.current, "Installing updates"); lock.end(); self.assertTrue(lock.begin("Removing kernels"))
+        self.assertEqual(lock.current, "Installing updates"); lock.end(); self.assertTrue(lock.begin("Removing kernels")); lock.end()
 
 
 @unittest.skipUnless(Gtk.init_check(), "no display available for GTK widgets")

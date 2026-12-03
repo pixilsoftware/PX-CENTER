@@ -20,6 +20,11 @@
   </provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.6.3" date="2026-12-03">
+      <description>
+        <p>The top bar menu and the desktop widgets use the same clear icons as the app, and many security fixes from outside reviews: updates install exactly what was shown, downloaded packages are checked before they are installed, and problem reports leave out more personal details.</p>
+      </description>
+    </release>
     <release version="0.6.2" date="2026-12-03">
       <description>
         <p>Safer by default: processor power is offered only on its own page with a warning, and the riskiest changes need a tick saying what they risk.</p>

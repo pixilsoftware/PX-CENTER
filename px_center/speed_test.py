@@ -14,6 +14,8 @@ What is measured, and how:
 Nothing about the person is sent. The public address Cloudflare sees is shown only on request and is not saved."""
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 import http.client
 import json
 import os
@@ -181,13 +183,17 @@ def load_history(path: Path | None = None) -> list[Result]:
 
 
 def save_result(result: Result, path: Path | None = None) -> None:
-    path = path or history_path(); path.parent.mkdir(parents=True, exist_ok=True)
+    path = path or history_path()
     kept = [asdict(item) for item in load_history(path)] + [asdict(result)]
     for item in kept:
         item.pop("address", None)
         if item is not kept[-1]:
             for key in ("download_trace", "upload_trace", "idle_trace", "loaded_trace"): item[key] = []   # the file stays small
-    temporary = path.with_suffix(".tmp"); temporary.write_text(json.dumps(kept[-KEEP:]), encoding="utf-8"); temporary.replace(path)
+    write_private(path, json.dumps(kept[-KEEP:]))
+
+
+PING_TIMEOUT = 40          # seconds the 50 pings may take on a bad line; waited for in full
+MAX_ANSWER = 30_000_000    # bytes read from one answer at most: the largest file asked for is 25 MB
 
 
 # ---- measuring ---------------------------------------------------------------------------------------------------------
@@ -198,7 +204,7 @@ class SpeedTest:
                  clock: Callable[[], float] = time.perf_counter) -> None:
         self.connect = connect or (lambda: http.client.HTTPSConnection(HOST, timeout=30))
         self.ping = ping or (lambda: subprocess.run(["ping", "-c", "50", "-i", "0.2", "-W", "2", "-q", PING_TARGET],
-                                                    capture_output=True, text=True, timeout=40).stdout)
+                                                    capture_output=True, text=True, timeout=PING_TIMEOUT).stdout)
         self.clock = clock; self.used = 0; self._began = 0.0; self._trace: dict[str, list] = {}
         self.on_sample: Callable[[str, float, float], None] = lambda _kind, _seconds, _value: None   # each reading as it comes, for live charts
 
@@ -207,7 +213,8 @@ class SpeedTest:
         start = self.clock()
         connection.request(method, path, body=body, headers=HEADERS)
         response = connection.getresponse(); first = self.clock()
-        data = response.read(); end = self.clock()
+        data = response.read(MAX_ANSWER + 1); end = self.clock()
+        if len(data) > MAX_ANSWER: raise OSError("the speed server sent far more than was asked for")
         if response.status != 200: raise OSError(f"the speed server answered {response.status}")
         self.used += len(data) + len(body or b"")
         headers = {key.lower(): value for key, value in response.getheaders()}
@@ -232,8 +239,9 @@ class SpeedTest:
             progress(0.02, "Finding the test server…")
             meta = {}
             try:
-                main.request("GET", "/meta", headers=HEADERS); answer = main.getresponse(); text = answer.read()
+                main.request("GET", "/meta", headers=HEADERS); answer = main.getresponse(); text = answer.read(64_000)
                 meta = json.loads(text) if answer.status == 200 else {}
+                if not isinstance(meta, dict): meta = {}
             except (OSError, ValueError): meta = {}
             progress(0.06, "Measuring the delay…")
             idle = self.delays(main, 20, cancelled)
@@ -250,14 +258,14 @@ class SpeedTest:
             downs = self._transfer(main, "down", progress, cancelled, 0.10, 0.62, trip)
             ups = self._transfer(main, "up", progress, cancelled, 0.62, 0.92, trip)
             stop.set(); watcher.join(5)
-            progress(0.95, "Counting lost packets…"); pinger.join(30)
+            progress(0.95, "Counting lost packets…"); pinger.join(PING_TIMEOUT + 5)   # longer than ping may take, or its figure is lost
         finally:
             stop.set(); main.close()
         colo = meta.get("colo") if isinstance(meta.get("colo"), dict) else {}
         progress(1.0, "Done")
         return Result(datetime.now().isoformat(timespec="seconds"), speed_of(downs), speed_of(ups),
                       statistics.median(idle) if idle else None, statistics.median(loaded) if loaded else None, jitter_of(idle), lost[0],
-                      str(meta.get("asOrganization") or ""), ", ".join(part for part in (colo.get("city"), colo.get("cca2")) if part),
+                      str(meta.get("asOrganization") or ""), ", ".join(str(part) for part in (colo.get("city"), colo.get("cca2")) if part),
                       self.used, str(meta.get("clientIp") or ""), self._trace.get("down", []), self._trace.get("up", []),
                       self._trace.get("idle", []), self._trace.get("loaded", []))
 

@@ -7,6 +7,8 @@ severity from Fedora's advisories, whether it usually needs a restart, and an ic
 """
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -80,7 +82,7 @@ def save_summary(check: UpdateCheck, path: Path | None = None) -> bool:
     items = [item for source in usable for item in source.updates]
     target = path or state_directory() / "updates.json"
     try:
-        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        private_folder(target.parent)
         temporary = target.with_suffix(".tmp")
         temporary.write_text(json.dumps({"checked_at": check.checked_at.isoformat(timespec="minutes"), "fresh": check.fresh, "total": len(items),
                                          "security": sum(1 for item in items if item.kind == "security")}), encoding="utf-8")

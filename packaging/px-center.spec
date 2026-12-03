@@ -1,5 +1,5 @@
 Name:           px-center
-Version:        0.6.2
+Version:        0.6.3
 Release:        1%{?dist}
 Summary:        See what needs attention on your Fedora computer
 License:        MIT
@@ -75,6 +75,16 @@ appstream-util validate-relax --nonet %{buildroot}%{_datadir}/metainfo/io.github
 %{_datadir}/gnome-shell/extensions/px-center@pixilsoftware.github.io/
 
 %changelog
+* Thu Dec 03 2026 Pixil Software <noreply@localhost> - 0.6.3-1
+- The top bar menu and the desktop widgets use the same Phosphor icons as the app: a thermometer for heat, chips for
+  the processor and memory, a graphics card, and arrows both ways for the network.
+- Security fixes from outside reviews: installing updates is held to exactly what was shown; RPM Fusion and PX-CENTER's
+  own update install only copies checked by the administrator; a real lock between app windows; private log and state
+  files from the start; problem reports remove compressed IPv6, short user names, saved network names, emails and IDs.
+- Safer system changes: the login screen, sshd, chronyd and crond cannot be stopped from here; kernels are never offered
+  for removal without a reliable order; backups refuse links and restores never overwrite a folder.
+- The phone widget is pasted as fixed code that only reads figures; the top bar keeps working after a failed reading.
+
 * Thu Dec 03 2026 Pixil Software <noreply@localhost> - 0.6.2-1
 - Processor power is no longer part of the first-run window's Allow All; it is offered only on the Sensors page, with a
   plain warning about the known attack it opens the door to.

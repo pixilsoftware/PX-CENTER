@@ -452,11 +452,12 @@ export class Sampler {
         s.memory = parseMeminfo(readText('/proc/meminfo'));
         if (want('cpu') || want('system')) s.load = parseLoadavg(readText('/proc/loadavg'));
         if (want('system')) s.uptime = parseUptime(readText('/proc/uptime'));
-        if (want('cpu')) s.frequency = cpuFrequency();
         if (want('network')) this._network(s, now, seconds);
         if (want('storage')) this._storage(s, now, seconds);
         // Slow-changing figures are read about this many seconds apart, whatever the reading interval is.
         const due = seconds => this._ticks % Math.max(1, Math.round(seconds / this.interval)) === 0;
+        // Each core's clock is a separate read that can touch the hardware: every few seconds is enough.
+        if (want('cpu') && (due(4) || s.frequency === null)) s.frequency = cpuFrequency();
         if (want('apps') && due(6)) this._scanApps();
         if (due(10)) {
             if (want('battery')) s.battery = battery();

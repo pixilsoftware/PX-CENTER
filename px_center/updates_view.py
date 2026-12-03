@@ -16,7 +16,7 @@ from px_center.text import plural
 from px_center.storage_cleanup import format_bytes
 from px_center.task_panel import CHANGES, UNDO_RISK, TaskPanel, confirm, notice, announce, refuse_if_busy
 from px_center.maintenance import undo_preview, undo_step, undo_summary
-from px_center.update_installer import HistoryEntry, InstallPlan, InstallResult, StepResult, ProgressTracker, UpdateInstaller, read_history, steps_for, stall_text, stoppable
+from px_center.update_installer import HistoryEntry, InstallPlan, InstallResult, StepResult, ProgressTracker, UpdateInstaller, UpgradePreview, read_history, steps_for, stall_text, stoppable, upgrade_preview
 from px_center.charts import LegendList, MeterList, SegmentedBar
 from px_center.design_system import LoadingBody, make_page_header, make_page_banner, PAGE_SIDE_MARGIN, LabeledButton, make_caption, make_insight_card, make_insight_meta, make_page_container, esc
 
@@ -76,6 +76,14 @@ def check_result_text(fresh: bool, at: datetime, successful: bool, total: int, s
     found = "no updates" if total == 0 else plural(total, "update")
     if fresh: return f"Online check finished at {at:%H:%M}{took}: {found}.", True
     return f"Saved list read at {at:%H:%M}{took}: {found}. The saved list can be out of date: choose Check Online for the latest.", True
+
+
+def held_steps(plan: InstallPlan, held: tuple[tuple[str, str], ...]) -> list:
+    """The install's steps, with the Fedora packages held to what was shown. Raises ValueError when Fedora packages are
+    in the plan but nothing was shown to hold them to: then nothing is installed."""
+    steps = steps_for(plan)
+    if any(step.command[:2] == ("pkexec", "dnf5") for step in steps) and not held: raise ValueError("what installing would change was not checked first")
+    return [exact(step, held) if step.command[:2] == ("pkexec", "dnf5") else step for step in steps]
 
 
 class UpdatesView(Gtk.ScrolledWindow):
@@ -170,7 +178,7 @@ class UpdatesView(Gtk.ScrolledWindow):
         self.restart_button = LabeledButton("Restart Now", "system-reboot-symbolic"); self.restart_button.set_visible(False)
         self.restart_button.connect("clicked", self._ask_restart); after.append(self.restart_button)
         self.retry_button = LabeledButton("Try Again", "view-refresh-symbolic"); self.retry_button.set_visible(False)
-        self.retry_button.connect("clicked", lambda *_a: self.install(self._last_plan) if getattr(self, "_last_plan", None) else None); after.append(self.retry_button)
+        self.retry_button.connect("clicked", lambda *_a: self._check_then_confirm(replace(self._last_plan, offline=False), False) if getattr(self, "_last_plan", None) else None); after.append(self.retry_button)
         self.progress.append(after)
         self.offline_task = TaskPanel(self.installer); content.append(self.offline_task)
         self.toasts = Adw.ToastOverlay(); self.toasts.set_child(Gtk.Box()); content.append(self.toasts)
@@ -533,23 +541,47 @@ class UpdatesView(Gtk.ScrolledWindow):
 
     def plan(self, all_updates: bool) -> InstallPlan:
         found = self._installable()
-        if all_updates:
-            return InstallPlan(None if found["fedora"] else (), None if found["flatpak"] else (), containers=tuple(found["containers"]))
+        if all_updates:   # every update that was shown, by name: never an open-ended "upgrade everything"
+            return InstallPlan(tuple(dict.fromkeys(found["fedora"])), tuple(dict.fromkeys(found["flatpak"])), containers=tuple(found["containers"]))
         chosen = {kind: tuple(name for source, name in sorted(self.selected) if INSTALL_SOURCES.get(source) == kind) for kind in ("fedora", "flatpak", "containers")}
         return InstallPlan(chosen["fedora"], chosen["flatpak"], containers=chosen["containers"])
 
     def _ask_install(self, all_updates: bool) -> None:
-        plan = self.plan(all_updates)
+        self._check_then_confirm(self.plan(all_updates), all_updates)
+
+    def _check_then_confirm(self, plan: InstallPlan, all_updates: bool) -> None:
         if plan.empty or self.installing: return
+        if not plan.fedora: self._confirm_install(plan, all_updates, None); return
+        # Fedora packages: ask dnf first what installing them would change (no password), show that, and hold the
+        # install to it, so it never does more than was shown.
+        self.status.set_label("Checking what installing would change…"); self.status.set_visible(True)
+        for button in (self.install_all_button, self.install_selected_button): button.set_sensitive(False)
+        def work() -> None:
+            try: preview = upgrade_preview(plan.fedora)
+            except Exception: preview = UpgradePreview(problem="What installing would change could not be worked out. Nothing was changed.")
+            GLib.idle_add(self._previewed, plan, all_updates, preview)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _previewed(self, plan: InstallPlan, all_updates: bool, preview) -> bool:
+        self.status.set_label(""); self._update_install_buttons()
+        if preview.problem: notice(self, "The updates were not installed", preview.problem); return GLib.SOURCE_REMOVE
+        self._confirm_install(plan, all_updates, preview)
+        return GLib.SOURCE_REMOVE
+
+    def _confirm_install(self, plan: InstallPlan, all_updates: bool, preview) -> None:
         found = self._installable()
         fedora = len(found["fedora"]) if plan.fedora is None else len(plan.fedora or ())
         flatpak = len(found["flatpak"]) if plan.flatpak is None else len(plan.flatpak or ())
         contained = len(plan.containers)
         parts = [text for text in (f"{fedora} Fedora package{'s' if fedora != 1 else ''}" if fedora else "", f"{flatpak} Flatpak app{'s' if flatpak != 1 else ''}" if flatpak else "",
                                    f"{contained} app{'s' if contained != 1 else ''} in a container" if contained else "") if text]
-        body = "The updates are downloaded and installed now" + \
-               (", together with anything newer published since this check" if all_updates else "") + \
-               ". Other packages they need may be updated too. Keep the computer on until it finishes; if a restart is needed afterwards, you will be told." + \
+        changes = ""
+        if preview is not None:
+            shown = list(preview.lines[:12]); more = len(preview.lines) - len(shown)
+            changes = "\n\nFedora packages, exactly this:\n" + "\n".join(f"• {line}" for line in shown) + (f"\n• and {more} more" if more > 0 else "") + \
+                      (f"\n\nThis would remove or roll back {', '.join(preview.taken_away[:5])}." if preview.taken_away else "") + \
+                      "\n\nIf the servers change in the meantime, nothing is installed and you are told."
+        body = "The updates are downloaded and installed now. Keep the computer on until it finishes; if a restart is needed afterwards, you will be told." + changes + \
                (" A Flatpak app may ask for new permissions with its update; the Software app shows them." if flatpak else "") + \
                (" An app in a container is updated by the container's own package tool; close and reopen that app afterwards to use the new version." if contained else "") + \
                (" You will be asked for your password." if fedora else "")
@@ -565,11 +597,15 @@ class UpdatesView(Gtk.ScrolledWindow):
             offline = Gtk.CheckButton(label="Install Fedora packages during the next restart (safer for system updates)", active=core)
             offline.set_tooltip_text("Everything is downloaded now and installed while the computer restarts, when no app is using the files.")
             dialog.set_extra_child(offline)
-        dialog.connect("response", lambda _d, response: self.install(replace(plan, offline=bool(offline and offline.get_active()))) if response == "install" else None)
+        dialog.connect("response", lambda _d, response: self.install(replace(plan, offline=bool(offline and offline.get_active())), preview.plan if preview else ()) if response == "install" else None)
         dialog.present(self.get_root())
 
-    def install(self, plan: InstallPlan) -> None:
+    def install(self, plan: InstallPlan, held: tuple[tuple[str, str], ...] = ()) -> None:
+        """``held``: what dnf said it would do for the Fedora packages; the install runs only while that is still so."""
         if self.installing or plan.empty: return
+        try: steps_now = held_steps(plan, held)
+        except ValueError as error:
+            notice(self, "The updates were not installed", f"{str(error)[0].upper()}{str(error)[1:]}. Check again, then install."); return
         if not CHANGES.begin("Installing updates"):
             self.toasts.add_toast(Adw.Toast(title=f"Another change is still running: {CHANGES.refused}. Try again when it has finished.", timeout=8)); return
         self._last_plan = plan; self._tracker = ProgressTracker(steps=max(1, len(steps_for(plan))))
@@ -581,7 +617,7 @@ class UpdatesView(Gtk.ScrolledWindow):
         self.progress_line.set_ellipsize(Pango.EllipsizeMode.END); self.progress_line.set_wrap(False)
         self.progress_meta.set_label(f"Started {datetime.now():%H:%M}")
         self.progress.set_visible(True); self.progress_step.set_label("Starting…"); self.progress_line.set_label("Waiting for your password…" if plan.fedora != () else "Starting the Flatpak update…" if plan.flatpak != () else "Starting the update inside the container…")
-        self._install_steps = steps_for(plan); steps = len(self._install_steps)
+        self._install_steps = steps_now; steps = len(self._install_steps)
         self._current_step = None; self._quiet_since = time.monotonic(); self._saw_output = False; self._stalled = False
         self.stop_button.set_visible(False); self.stop_button.set_sensitive(True); self.stop_button.set_label("Stop")
         GLib.timeout_add(1000, self._watch_quiet)
@@ -590,7 +626,7 @@ class UpdatesView(Gtk.ScrolledWindow):
             GLib.idle_add(self._step_started, index, f"{verb} {label}" + (" for the next restart" if verb == "Preparing" else "") + (f" (step {index + 1} of {steps})" if steps > 1 else "") + "…")
         def work():
             try:
-                result = self.installer.install(plan, lambda line: GLib.idle_add(self._log, line), on_step)
+                result = self.installer.run(steps_now, lambda line: GLib.idle_add(self._log, line), on_step, "update-install.log", "update install")
             except Exception as error:  # always report back, so the page never stays "installing"
                 result = InstallResult([StepResult("Updates", False, f"Stopped unexpectedly: {error}")])
             GLib.idle_add(self._installed, result)

@@ -8,7 +8,7 @@ from px_center import speed_test as S
 class FakeResponse:
     def __init__(self, status=200, body=b"", timing="cfSpeedEdge;dur=2, cfSpeedWorker;dur=8"):
         self.status, self.body, self.timing = status, body, timing
-    def read(self): return self.body
+    def read(self, limit=-1): return self.body
     def getheader(self, name, default=None): return self.timing if name == "Server-Timing" else default
     def getheaders(self): return [("Server-Timing", self.timing)]
 
@@ -29,7 +29,7 @@ class FakeConnection:
         size = int(path.split("=")[1]) if "bytes=" in path else 0
         response = FakeResponse(body=b"x" * size)
         original = response.read
-        def read():
+        def read(limit=-1):
             self.clock.now += size * 8 / 8e6; return original()
         response.read = read
         return response

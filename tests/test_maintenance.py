@@ -68,7 +68,13 @@ class SourcesTests(unittest.TestCase):
         self.assertEqual(repository_step(repos[1], True).command, ("pkexec", "dnf5", "config-manager", "setopt", "rpmfusion-free.enabled=1"))
 
     def test_rpmfusion_flathub_and_codecs(self):
-        self.assertIn("https://mirrors.rpmfusion.org/free/fedora/rpmfusion-free-release-44.noarch.rpm", rpmfusion_step(44).command)
+        from pathlib import Path
+        from px_center.verified_install import HELPER
+        files = {"free": Path("/home/sam/.cache/px-center/update/rpmfusion/rpmfusion-free-release-44.noarch.rpm"),
+                 "nonfree": Path("/home/sam/.cache/px-center/update/rpmfusion/rpmfusion-nonfree-release-44.noarch.rpm")}
+        step = rpmfusion_step(44, files, (("install", "rpmfusion-free-release"), ("install", "rpmfusion-nonfree-release")))
+        self.assertEqual(step.command[4], HELPER); self.assertIn("RPM-GPG-KEY-rpmfusion-nonfree-fedora-44", step.command[5])
+        self.assertIn("--setopt=localpkg_gpgcheck=1", step.command); self.assertNotIn("https://mirrors.rpmfusion.org", " ".join(step.command))   # never installed straight from the network
         self.assertEqual(flathub_steps(SoftwareSources(flathub_system=True, flathub_filtered=True))[0].command[:4], ("flatpak", "remote-modify", "--system", "--no-filter"))
         self.assertEqual(flathub_steps(SoftwareSources(flathub_system=True)), [])
         command = codec_steps(SoftwareSources(gpu_vendors=("amd", "intel")))[0].command

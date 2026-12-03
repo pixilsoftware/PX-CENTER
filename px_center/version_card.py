@@ -11,7 +11,6 @@ from gi.repository import Adw, GLib, Gtk
 from px_center import BETA_NOTE, STAGE, __version__
 from px_center import app_update as U
 from px_center.design_system import ListCard, esc, make_caption
-from px_center.exact_change import exact
 from px_center.task_panel import TaskPanel, confirm, notice, refuse_if_busy
 
 REOPEN = "Close PX-CENTER and open it again to use it: the open window keeps running the version it started with."
@@ -108,7 +107,7 @@ class VersionCard(ListCard):
             text = path if isinstance(path, str) else preview.problem
             self._say(text, f"Update to {release.version}", lambda: self._update(release))
             notice(self, "PX-CENTER was not updated", text); return GLib.SOURCE_REMOVE
-        step = exact(U.update_step(path), preview.plan)   # runs only if dnf would still do exactly what is shown
+        step = U.update_step(path, release.sha256, preview.plan)   # a copy the person cannot change, checked again, held to what is shown
         body = "\n".join(f"• {line}" for line in preview.lines) + (f"\n\n{preview.size[0].upper()}{preview.size[1:]}." if preview.size else "") + \
             "\n\nThe package came from GitHub and matches the fingerprint published with the release. You will be asked for your password."
         def done(result) -> None:

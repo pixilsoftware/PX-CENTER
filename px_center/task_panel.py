@@ -101,10 +101,31 @@ class ChangeLock:
                 found = self.outside(); reason = found.text if found is not None else None
             if reason is not None:
                 self.refused = reason; return False
+            # A real lock between processes, taken before anything starts: a second PX-CENTER window (or a second
+            # session of the same person) cannot start a change while this one runs. Released at end() or when this
+            # app exits; a step still running after that is known from its record (_earlier).
+            if not self._take_file_lock():
+                self.refused = "a change started in another PX-CENTER window"; return False
             self.current = label; self.refused = ""; return True
 
+    def _take_file_lock(self) -> bool:
+        import fcntl
+        from px_center.private_files import private_folder
+        try:
+            folder = private_folder(self._directory or state_directory())
+            descriptor = os.open(folder / "change.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        except OSError: return True   # the state folder cannot be used: the in-app lock and the record still guard
+        try: fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError: os.close(descriptor); return False
+        self._file_lock = descriptor; return True
+
     def end(self) -> None:
-        with self._lock: self.current = None
+        with self._lock:
+            self.current = None
+            descriptor = getattr(self, "_file_lock", None); self._file_lock = None
+            if descriptor is not None:
+                try: os.close(descriptor)   # closing releases the lock
+                except OSError: pass
 
 
 CHANGES = ChangeLock()

@@ -143,10 +143,17 @@ def update_preview(path: Path, run: Run = _run) -> UpdatePreview:
     return UpdatePreview(lines, f"{size.group(1)} more on the drive" if size else "", plan=plan_of(text))
 
 
-def update_step(path: Path) -> Step:
-    """The administrator step that installs the downloaded package. Raises ValueError for any other file."""
+def update_step(path: Path, sha256: str, plan: tuple[tuple[str, str], ...]) -> Step:
+    """The administrator step that installs the downloaded package. The administrator copies it where the person cannot
+    change it, checks the copy's fingerprint against GitHub's again, and installs that copy, held to the shown plan
+    (verified_install, exact_change). Raises ValueError for any other file, fingerprint or an empty plan."""
     if not re.fullmatch(rf"{PACKAGE}-\d{{1,4}}(\.\d{{1,4}}){{0,3}}\.noarch\.rpm", path.name) or not path.is_absolute(): raise ValueError("not a downloaded PX-CENTER package")
-    return Step("Update PX-CENTER", ("pkexec", "dnf5", "install", "--assumeyes", str(path)), done="Updated.")
+    if not re.fullmatch(r"[0-9a-f]{64}", sha256 or ""): raise ValueError("no fingerprint to check the package against")
+    if not plan: raise ValueError("nothing was shown to hold the update to")
+    from px_center.exact_change import GUARD
+    from px_center.verified_install import verified_step
+    install = ("/usr/bin/python3", "-I", "-c", GUARD, json.dumps([list(row) for row in plan]), "--", "dnf5", "install", "--assumeyes", "@FILES@")
+    return verified_step("Update PX-CENTER", [{"path": str(path), "name": PACKAGE, "sha256": sha256}], install, done="Updated.")
 
 
 # ---- a copy of the project folder: git --------------------------------------------------------------------------------

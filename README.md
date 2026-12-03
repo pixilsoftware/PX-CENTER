@@ -170,7 +170,7 @@ sudo dnf install rpm-build make desktop-file-utils libappstream-glib python3-dev
 ```
 
 ```bash
-mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=px-center-0.6.2/ -o ~/rpmbuild/SOURCES/px-center-0.6.2.tar.gz HEAD && rpmbuild -ba packaging/px-center.spec
+mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=px-center-0.6.3/ -o ~/rpmbuild/SOURCES/px-center-0.6.3.tar.gz HEAD && rpmbuild -ba packaging/px-center.spec
 ```
 
 Run the tests with:
@@ -196,7 +196,7 @@ The full warranty disclaimer and limitation of liability are in the [MIT License
 MIT, © 2026 Pixil Software. See [LICENSE](LICENSE). Contributions are welcome under the same licence; see
 [CONTRIBUTING](CONTRIBUTING.md). To report a security problem privately, see [SECURITY](SECURITY.md).
 
-The menu icons are from [Phosphor Icons](https://phosphoricons.com) (MIT, © 2023 Phosphor Icons); their licence is in
+The menu, widget and top bar icons are from [Phosphor Icons](https://phosphoricons.com) (MIT, © 2023 Phosphor Icons); their licence is in
 `px_center/icons/LICENSE-phosphor.txt`.
 
 Fedora is a trademark of Red Hat, Inc. GNOME is a trademark of the GNOME Foundation. Cloudflare is a trademark of

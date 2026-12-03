@@ -27,7 +27,8 @@ def _run(arguments: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(arguments, text=True, capture_output=True, timeout=10, check=False)
 
 
-FILES = ("extension.js", "metadata.json", "readings.js", "stylesheet.css")   # every file of the extension, in the order of its fingerprint
+FILES = ("extension.js", "metadata.json", "readings.js", "stylesheet.css", "LICENSE-phosphor.txt",
+         "icon-apps-symbolic.svg", "icon-battery-symbolic.svg", "icon-cpu-symbolic.svg", "icon-gauge-symbolic.svg", "icon-gpu-symbolic.svg", "icon-memory-symbolic.svg", "icon-network-symbolic.svg", "icon-storage-symbolic.svg", "icon-system-symbolic.svg", "icon-temperature-symbolic.svg", "icon-updates-symbolic.svg", "icon-warning-symbolic.svg", "icon-wifi-symbolic.svg")   # every file of the extension, in the order of its fingerprint
 
 
 def version_range(versions: tuple[str, ...]) -> str:
@@ -107,6 +108,21 @@ def shell_started(proc: Path = Path("/proc"), uid: int | None = None) -> float |
     return oldest
 
 
+def parse_string_list(text: str) -> list[str] | None:
+    """A GSettings string list ("['a', 'b']" or "@as []") as Python, read the way GLib reads it, so a name with a comma
+    or an apostrophe stays whole. None when it cannot be read."""
+    from gi.repository import GLib
+    try: value = GLib.Variant.parse(GLib.VariantType.new("as"), text.strip(), None, None)
+    except Exception: return None
+    return list(value.unpack())
+
+
+def print_string_list(names: list[str]) -> str:
+    """The list written back in GLib's own notation, quoting every name correctly."""
+    from gi.repository import GLib
+    return GLib.Variant("as", names).print_(False)
+
+
 class ShellExtensionManager:
     def __init__(self, source: Path | None = None, data_home: Path | None = None, runner: Runner = _run, state_home: Path | None = None, gnome: bool | None = None) -> None:
         self.source = source or Path(__file__).resolve().parents[1] / "shell-extension" / UUID
@@ -132,7 +148,7 @@ class ShellExtensionManager:
     def _enabled_in_settings(self) -> bool:
         try: result = self.runner(["gsettings", "get", "org.gnome.shell", "enabled-extensions"])
         except (FileNotFoundError, subprocess.TimeoutExpired, OSError): return False
-        return result.returncode == 0 and f"'{UUID}'" in result.stdout
+        return result.returncode == 0 and UUID in (parse_string_list(result.stdout) or [])
 
     def fingerprint(self, folder: Path) -> str:
         """The same fingerprint the extension takes of its own files when the shell loads it."""
@@ -216,11 +232,10 @@ class ShellExtensionManager:
             # A shell that has not loaded the extension yet refuses; add it to the list GNOME reads at login.
             current = self.runner(["gsettings", "get", "org.gnome.shell", "enabled-extensions"])
             if current.returncode != 0: return False
-            text = current.stdout.strip().removeprefix("@as ")
-            names = [item.strip().strip("'") for item in text.strip("[]").split(",") if item.strip()]
+            names = parse_string_list(current.stdout)
+            if names is None: return False   # never rewrite a list that could not be read: that could turn other extensions off
             if UUID not in names: names.append(UUID)
-            listing = "[" + ", ".join(f"'{name}'" for name in names) + "]"
-            return self.runner(["gsettings", "set", "org.gnome.shell", "enabled-extensions", listing]).returncode == 0
+            return self.runner(["gsettings", "set", "org.gnome.shell", "enabled-extensions", print_string_list(names)]).returncode == 0
         except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
             return False
 

@@ -428,7 +428,7 @@ class BackupView(Gtk.ScrolledWindow):
         self._job = None; self.work.set_visible(False); self._update_buttons()
         if job.cancelled: self.status.set_label("Stopped. Nothing was copied."); return GLib.SOURCE_REMOVE
         if not plan.ok: notice(self, "The folder cannot be restored", plan.problem); return GLib.SOURCE_REMOVE
-        target = backup.restore_target(self.home, version, source); name = source or backup.LOOSE_TITLE
+        target = backup.free_target(backup.restore_target(self.home, version, source)); name = source or backup.LOOSE_TITLE
         confirm(self, f"Copy “{name}” back?", f"{plan.stats.copied_files:,} files ({format_bytes(plan.stats.copied)}) will be copied to:\n{target}\n\n" +
                 (f"Your current “{source}” folder is not changed." if source else "The files you have now are not changed."), "Copy",
                 lambda: self._run_restore(version, source, plan, target))

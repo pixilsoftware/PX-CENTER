@@ -26,19 +26,26 @@ def rule_installed(path: Path = RULE_PATH, old: Path | None = OLD_RULE_PATH) -> 
     except OSError: return False
 
 
+def _check_fixed(*texts: str) -> None:
+    """The scripts below are fixed text run as the administrator; a quote would let a later change turn into a command."""
+    if any("'" in text for text in texts): raise ValueError("a quote in a fixed path or rule")
+
+
 def enable_script(path: Path = RULE_PATH, udevadm: str = "/usr/bin/udevadm", counters: str = COUNTERS) -> str:
     """Write the rule, then open the counters that exist right now so no restart is needed. The text is fixed: nothing
-    from the person or from the computer's readings is put into it."""
-    assert "'" not in RULE_TEXT and "'" not in str(path)
-    return (f"/usr/bin/printf '%s\\n' '{RULE_TEXT}' > '{path}' && /usr/bin/chmod 0644 '{path}' && {udevadm} control --reload; "
-            f"for counter in {counters}; do [ -e \"$counter\" ] && /usr/bin/chmod a+r \"$counter\"; done; [ -f '{path}' ]")
+    from the person or from the computer's readings is put into it. Fails unless every part worked."""
+    _check_fixed(RULE_TEXT, str(path))
+    return (f"/usr/bin/printf '%s\\n' '{RULE_TEXT}' > '{path}' && /usr/bin/chmod 0644 '{path}' && {udevadm} control --reload || exit 1; "
+            f"for counter in {counters}; do [ -e \"$counter\" ] || continue; /usr/bin/chmod a+r \"$counter\" || exit 1; done; [ -f '{path}' ]")
 
 
 def disable_script(path: Path = RULE_PATH, udevadm: str = "/usr/bin/udevadm", counters: str = COUNTERS) -> str:
-    """Remove the rule and close the counters again, back to how Fedora ships."""
-    assert "'" not in str(path)
-    return (f"/usr/bin/rm -f '{path}' '{OLD_RULE_PATH}' && {udevadm} control --reload; "
-            f"for counter in {counters}; do [ -e \"$counter\" ] && /usr/bin/chmod go-r \"$counter\"; done; [ ! -e '{path}' ]")
+    """Remove the rule and close the counters again, back to how Fedora ships. It reports success only when the rule is
+    gone and no counter is still readable by others: closing is the safety step, so it is checked, not assumed."""
+    _check_fixed(str(path), str(OLD_RULE_PATH))
+    return (f"/usr/bin/rm -f '{path}' '{OLD_RULE_PATH}' && {udevadm} control --reload || exit 1; "
+            f"for counter in {counters}; do [ -e \"$counter\" ] || continue; /usr/bin/chmod go-r \"$counter\" || exit 1; "
+            f"case \"$(/usr/bin/stat -c %a \"$counter\")\" in *[4567]) exit 1;; esac; done; [ ! -e '{path}' ]")
 
 
 def enable_step() -> Step:

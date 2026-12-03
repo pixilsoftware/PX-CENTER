@@ -12,7 +12,7 @@ from px_center.design_system import LoadingBody, make_page_header, make_page_ban
 from px_center.exact_change import exact
 from px_center.maintenance import (CleanupItem, RemovalPreview, removal_preview, FirmwareUpdate, Repository, SoftwareSources, check_new_release, cleanup_items, fedora_release, offline_note, codec_steps, codec_preview, CodecPreview,
                                           firmware_install_step, firmware_refresh_step, firmware_updates, flathub_steps, offline_pending, offline_reboot_step, power_problem,
-                                          repository_step, rpmfusion_step, software_sources, upgrade_download_step)
+                                          repository_step, rpmfusion_step, software_sources, upgrade_download_step, download_rpmfusion, keys_package_step, rpmfusion_keys)
 from px_center.charts import MeterList
 from px_center.text import plural
 from px_center.storage_cleanup import format_bytes
@@ -266,17 +266,42 @@ class MaintenanceView(Gtk.ScrolledWindow):
             body += " This is a test source: its packages are not finished and can break the system, and turning it off again later does not bring the stable versions back. Leave it off unless you are testing Fedora on purpose."
         if not state and repo.id in ("fedora", "updates"):
             body += " This is one of Fedora's own sources: with it off, Fedora stops receiving security fixes and bug fixes, and installing software can fail. Keep it on unless you know why it must be off."
+        try: step = repository_step(repo, state)
+        except ValueError as error: notice(self, f"{repo.name} was not changed", f"{str(error)[0].upper()}{str(error)[1:]}."); return True
         confirm(self, f"{'Turn on' if state else 'Turn off'} {repo.name}?", body + " You will be asked for your password.", "Turn On" if state else "Turn Off",
-                lambda: self.task.run(f"{'Turning on' if state else 'Turning off'} {repo.name}", [repository_step(repo, state)], lambda _r: self.load(), "sources.log"))
+                lambda: self.task.run(f"{'Turning on' if state else 'Turning off'} {repo.name}", [step], lambda _r: self.load(), "sources.log"))
         return True
 
     def _ask_rpmfusion(self) -> None:
+        """Download RPM Fusion's two setup packages and ask dnf what installing them would do (no password), then confirm.
+        The administrator step checks the downloaded files against the keys Fedora itself ships for RPM Fusion before
+        anything is installed, so a changed or forged file is refused (verified_install)."""
         version = self._sources.fedora if self._sources else 0
+        self.sources_note.set_label("Getting RPM Fusion's setup packages and checking what installing them would do…"); self.sources_note.set_visible(True)
+        def work() -> None:
+            from px_center.app_update import update_folder
+            from px_center.update_installer import plan_preview
+            keys_missing = not all(path.is_file() for path in rpmfusion_keys(version).values())
+            keys_plan = plan_preview(["dnf5", "install", "--refresh", "--assumeno", "distribution-gpg-keys"]) if keys_missing else ()
+            files = download_rpmfusion(version, update_folder() / "rpmfusion")
+            plan = plan_preview(["dnf5", "install", "--refresh", "--assumeno", *map(str, files.values())]) if isinstance(files, dict) else ()
+            GLib.idle_add(self._confirm_rpmfusion, version, files, plan, keys_missing, keys_plan)
+        threading.Thread(target=work, daemon=True).start()
+
+    def _confirm_rpmfusion(self, version: int, files, plan, keys_missing: bool, keys_plan) -> bool:
+        self.sources_note.set_visible(False)
+        problem = files if isinstance(files, str) else ("" if plan else "What installing RPM Fusion's setup packages would do could not be read. Nothing was changed.")
+        if not problem and keys_missing and not keys_plan: problem = "Fedora's copy of RPM Fusion's keys (distribution-gpg-keys) could not be found. Nothing was changed."
+        if problem: notice(self, "RPM Fusion was not turned on", problem); return GLib.SOURCE_REMOVE
+        steps = ([exact(keys_package_step(), keys_plan)] if keys_missing else []) + [rpmfusion_step(version, files, plan)]
         confirm(self, "Turn on RPM Fusion?", "RPM Fusion is a community source of extra software that Fedora cannot include, such as video codecs and some drivers. "
-                "Turning it on adds it as a place to get software and updates; nothing else is installed yet. "
-                f"Its two setup packages for Fedora {version} come from mirrors.rpmfusion.org; the output notes that these two are installed without a signature check, "
-                "and everything installed from RPM Fusion afterwards is checked against its keys. You will be asked for your password." + offline_note([rpmfusion_step(version)]), "Turn On",
-                lambda: self.task.run("Turning on RPM Fusion", [rpmfusion_step(version)], lambda _r: self.load(), "sources.log"))
+                "Turning it on adds it as a place to get software and updates; nothing else is installed yet.\n\n"
+                f"Its two setup packages for Fedora {version} were downloaded from mirrors.rpmfusion.org. Before they are installed, they are checked "
+                "against RPM Fusion's signing keys as Fedora itself ships them" + (" (Fedora's package of those keys is installed first)" if keys_missing else "")
+                + "; a file that does not match is refused. Everything from RPM Fusion afterwards is checked against the same keys. You will be asked for your password."
+                + offline_note(steps), "Turn On",
+                lambda: self.task.run("Turning on RPM Fusion", steps, lambda _r: self.load(), "sources.log"))
+        return GLib.SOURCE_REMOVE
 
     def _ask_flathub(self) -> None:
         steps = flathub_steps(self._sources) if self._sources else []

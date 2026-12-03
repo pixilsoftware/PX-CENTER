@@ -12,7 +12,10 @@ import getpass
 import json
 import os
 from pathlib import Path
+import ipaddress
+import subprocess
 import platform
+import pwd
 import re
 import shutil
 import socket
@@ -20,22 +23,49 @@ from typing import Callable
 
 from px_center import __version__
 
-MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
+MAC = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b|\b[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\b")
 IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-IPV6 = re.compile(r"\b(?:[0-9A-Fa-f]{1,4}:){3,7}[0-9A-Fa-f]{0,4}\b")
+IPV6_CANDIDATE = re.compile(r"(?<![0-9A-Za-z:])[0-9A-Fa-f:]*:[0-9A-Fa-f:]*:[0-9A-Fa-f:]*(?:%[\w.-]+)?(?![0-9A-Za-z:])")   # checked by ipaddress
+EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+MACHINE_ID = re.compile(r"\b[0-9a-f]{32}\b")
+SERIAL = re.compile(r"(?i)(serial(?: number)?\s*[:=]\s*)\S+")
 MESSAGE_LIMIT = 300      # characters kept of one error message
 ERROR_LINES = 40         # recent error messages listed
 
 
-def scrub(text: str, user: str = "", host: str = "", home: str = "") -> str:
-    """Take out what identifies the person: home folder, user name, computer name, hardware and network addresses."""
+def _ipv6(match: re.Match) -> str:
+    try: ipaddress.IPv6Address(match.group().split("%")[0]); return "[network address]"
+    except ValueError: return match.group()   # a time, a version or a MAC-like run that is not an address
+
+
+def scrub(text: str, user: str = "", host: str = "", home: str = "", names: tuple[str, ...] = ()) -> str:
+    """Take out what identifies the person: home folder, user name, computer name, the names of saved networks
+    (``names``), hardware and network addresses (compressed IPv6 too), email addresses, machine IDs and serial numbers.
+    Messages from other programs can still hold something else personal; the report says so."""
     if home and home != "/": text = text.replace(home, "~")
     text = MAC.sub("[hardware address]", text)
-    text = IPV6.sub("[network address]", text)
+    text = IPV6_CANDIDATE.sub(_ipv6, text)
     text = IPV4.sub("[network address]", text)
+    text = EMAIL.sub("[email address]", text)
+    text = MACHINE_ID.sub("[identifier]", text)
+    text = SERIAL.sub(lambda match: match.group(1) + "[serial number]", text)
+    for name in sorted({name for name in names if name and len(name.strip()) > 1}, key=len, reverse=True):
+        # Whole words only: a network called "Mo" must not turn "Model" into "[network name]del".
+        text = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(name)}(?![A-Za-z0-9_])", "[network name]", text)
     for word, label in ((user, "[user]"), (host, "[computer name]")):
-        if word and len(word) >= 3: text = re.sub(rf"(?<![A-Za-z0-9_]){re.escape(word)}(?![A-Za-z0-9_])", label, text)
+        # Any length: a two-letter user name is still a user name. Whole words only, so "jo" never touches "join".
+        if word: text = re.sub(rf"(?<![A-Za-z0-9_.-]){re.escape(word)}(?![A-Za-z0-9_-])", label, text)
     return text
+
+
+def network_names(run: Callable[..., subprocess.CompletedProcess] | None = None) -> tuple[str, ...]:
+    """The names of the networks saved on this computer (Wi-Fi names are often a family name or an address)."""
+    try:
+        answer = (run or subprocess.run)(["nmcli", "-t", "-f", "NAME", "connection", "show"], capture_output=True, text=True, timeout=5, check=False,
+                                          env={**os.environ, "LC_ALL": "C.UTF-8"})
+    except (OSError, subprocess.TimeoutExpired): return ()
+    generic = ("lo", "Wired connection", "virbr", "docker", "podman", "br-", "tailscale", "veth")
+    return tuple(line.replace("\\:", ":") for line in answer.stdout.splitlines() if line.strip() and not line.startswith(generic))
 
 
 def _size(value: int | None) -> str:
@@ -146,16 +176,18 @@ def build_report(now: datetime | None = None, sections=SECTIONS, user: str | Non
     """The whole report as text, with identifying details taken out. One section that fails says so and the rest still appear."""
     now = now or datetime.now()
     parts = [f"System report from PX-CENTER {__version__}", f"Made on {now:%Y-%m-%d at %H:%M}",
-             "Left out on purpose: your user name, this computer's name, your home folder, network and hardware addresses, serial numbers.", ""]
+             "Left out on purpose: your user name, this computer's name, your home folder, the names of saved networks, network and hardware",
+             "addresses, email addresses, machine IDs and serial numbers. Messages from other programs can still hold something personal:",
+             "read the report before you share it, and never post it publicly.", ""]
     for title, collect in sections:
         parts.append(title); parts.append("-" * len(title))
         try: parts.extend(collect())
         except Exception as error:   # one unreadable part must not lose the rest of the report
             parts.append(f"This part could not be read ({type(error).__name__}).")
         parts.append("")
-    try: user = getpass.getuser() if user is None else user
+    try: user = pwd.getpwuid(os.getuid()).pw_name if user is None else user
     except Exception: user = ""
-    return scrub("\n".join(parts), user, socket.gethostname() if host is None else host, str(Path.home()) if home is None else home)
+    return scrub("\n".join(parts), user, socket.gethostname() if host is None else host, str(Path.home()) if home is None else home, network_names())
 
 
 def suggested_name(now: datetime | None = None) -> str:

@@ -6,6 +6,8 @@ step runs in its own session, so closing the window cannot break a transaction h
 """
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 import json
@@ -127,10 +129,8 @@ def process_start(pid: int, proc: Path = Path("/proc")) -> str | None:
 def write_running(directory: Path, title: str, step: str, pid: int, proc: Path = Path("/proc"), unit: str = "") -> None:
     """Never stops a step: a record that cannot be written only means a reopened app knows less."""
     try:
-        path = directory / RECORD_NAME; temporary = path.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"title": title, "step": step, "pid": pid, "start": process_start(pid, proc), "unit": unit,
-                                         "at": datetime.now().isoformat(timespec="seconds")}), encoding="utf-8")
-        os.replace(temporary, path)
+        write_private(directory / RECORD_NAME, json.dumps({"title": title, "step": step, "pid": pid, "start": process_start(pid, proc), "unit": unit,
+                                                           "at": datetime.now().isoformat(timespec="seconds")}))
     except (OSError, TypeError): pass
 
 
@@ -287,12 +287,11 @@ class UpdateInstaller:
     def run(self, steps: list[Step], on_line: Callable[[str], None], on_step: Callable[[int, str], None] = lambda _index, _label: None,
             log_name: str = "task.log", title: str = "task") -> InstallResult:
         """Any privileged or long task: same log file, same safety (own session, output to a file)."""
-        self.log_directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        private_folder(self.log_directory)
         log_path = self.log_directory / log_name
         result = InstallResult(log_path=log_path)
-        with open(log_path, "w", encoding="utf-8") as header:
+        with open_private(log_path) as header:   # private from the moment it exists: it holds the whole output of each change
             header.write(f"PX-CENTER {title}, {datetime.now():%Y-%m-%d %H:%M:%S}\n")
-        os.chmod(log_path, 0o600)
         fedora_changed = False
         password_refused = False
         with self._guard: self._stop_at = None
@@ -305,7 +304,7 @@ class UpdateInstaller:
             start = log_path.stat().st_size
             unit = f"{UNIT_PREFIX}{datetime.now():%Y%m%d%H%M%S}-{os.getpid()}-{index}" if step.command[:1] == ("pkexec",) else ""
             command = outside_session(step.command, unit)
-            with open(log_path, "a", encoding="utf-8") as log:
+            with open_private(log_path, "a") as log:
                 log.write(f"\n$ {' '.join(_shown(command))}\n"); log.flush()
                 try:
                     process = self.spawn(list(command), stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True,
@@ -491,3 +490,49 @@ def read_history(run: Callable[[list[str]], subprocess.CompletedProcess] | None 
     except (OSError, subprocess.TimeoutExpired):
         return []
     return parse_history(result.stdout if result.returncode == 0 else "")
+
+
+# ---- what installing chosen Fedora updates would do ---------------------------------------------------------------------
+@dataclass(frozen=True)
+class UpgradePreview:
+    plan: tuple[tuple[str, str], ...] = ()       # (kind, package), what the install is held to (exact_change)
+    lines: tuple[str, ...] = ()                  # "Update firefox 147.0-1.fc44", for the confirmation
+    taken_away: tuple[str, ...] = ()             # packages it would remove or roll back
+    problem: str = ""
+
+
+def upgrade_preview(names: tuple[str, ...], offline: bool = False, run: Callable[..., subprocess.CompletedProcess] | None = None) -> UpgradePreview:
+    """What "dnf5 upgrade NAMES" would do now, asked as the person and answered "no", so nothing changes and no password
+    is needed. The install that follows is held to exactly this (exact_change)."""
+    from px_center.exact_change import plan_of
+    names = tuple(name for name in dict.fromkeys(names) if SAFE_NAME.fullmatch(name))
+    if not names: return UpgradePreview(problem="None of the chosen updates can be installed from here.")
+    command = ["dnf5", "upgrade", "--refresh", "--assumeno", *(["--offline"] if offline else []), *names]   # SAFE_NAME: no name starts with "-"
+    try:
+        answer = (run or subprocess.run)(command, capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL, check=False,
+                                         env={**os.environ, "LC_ALL": "C.UTF-8", "PATH": SYSTEM_PATH})
+    except (OSError, subprocess.TimeoutExpired): return UpgradePreview(problem="Fedora's package tool (dnf5) did not answer in time. Nothing was changed.")
+    text = (answer.stdout or "") + (answer.stderr or "")
+    rows = parse_transaction(text)
+    plan = plan_of(text)
+    if not plan:
+        known = next((why for words, why in DNF_ERRORS if any(word in text for word in words)), "")
+        return UpgradePreview(problem=known or "These updates are already installed, or what installing them would do could not be read. Check again.")
+    labels = {"Upgrading": "Update", "Installing": "Add", "Installing dependencies": "Add", "Installing weak dependencies": "Add",
+              "Removing": "Remove", "Removing dependent packages": "Remove", "Removing unused dependencies": "Remove",
+              "Downgrading": "Roll back", "Reinstalling": "Reinstall", "Replacing": "Replace"}
+    lines = tuple(f"{labels.get(action, action)} {package} {version}" for action, package, version in rows)
+    taken = tuple(dict.fromkeys(package for action, package, _version in rows if action.startswith(("Removing", "Downgrading"))))
+    return UpgradePreview(plan, lines, taken)
+
+
+def plan_preview(command: list[str], run: Callable[..., subprocess.CompletedProcess] | None = None) -> tuple[tuple[str, str], ...]:
+    """What a dnf command would change, asked as the person with "--assumeno" (no password, nothing changes): the plan an
+    administrator step is then held to (exact_change). Empty when it could not be read."""
+    from px_center.exact_change import plan_of
+    if "--assumeno" not in command or command[:1] != ["dnf5"]: raise ValueError("a preview is a dnf5 command answered no")
+    try:
+        answer = (run or subprocess.run)(command, capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL, check=False,
+                                         env={**os.environ, "LC_ALL": "C.UTF-8", "PATH": SYSTEM_PATH})
+    except (OSError, subprocess.TimeoutExpired): return ()
+    return plan_of((answer.stdout or "") + (answer.stderr or ""))

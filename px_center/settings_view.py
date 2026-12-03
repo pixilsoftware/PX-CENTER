@@ -144,7 +144,7 @@ class SettingsView(Gtk.ScrolledWindow):
                                                  "opened to your Wi-Fi or to the internet, and nothing on this computer can be changed through it.")
         self.phone_switch = Adw.SwitchRow(title="Let my phone read this computer's status", subtitle="Checking…")
         self.phone_switch.set_subtitle_lines(4); self.phone_switch.connect("notify::active", self._phone_toggled); phone.add(self.phone_switch)
-        self.phone_row = Adw.ActionRow(title="Widget for iPhone", subtitle="Uses the free app Scriptable. Copy the script here, paste it into a new script in Scriptable, then add a Scriptable widget to the home screen and choose that script. This is done once: later improvements reach the phone by themselves.")
+        self.phone_row = Adw.ActionRow(title="Widget for iPhone", subtitle="Uses the free app Scriptable. Copy the script here, paste it into a new script in Scriptable, then add a Scriptable widget to the home screen and choose that script. The script only reads this computer's figures; it never downloads or runs code. To get an improved widget later, copy and paste it again.")
         self.phone_row.set_subtitle_lines(5)
         self.phone_copy = Gtk.Button(label="Copy Script", valign=Gtk.Align.CENTER); self.phone_copy.connect("clicked", self._copy_phone_script); self.phone_row.add_suffix(self.phone_copy); phone.add(self.phone_row)
         self.phone_key_row = Adw.ActionRow(title="Make a new key", subtitle="The address your phone uses holds a secret key. A new key stops the old address at once: use it if the phone is lost, then copy the script again.")
@@ -289,7 +289,7 @@ class SettingsView(Gtk.ScrolledWindow):
         from px_center import remote_status
         token = remote_status.read_token(create=True)
         if not self._phone_host or not token: self.toasts.add_toast(Adw.Toast(title="The address is not known yet. Check that Tailscale is running, then try again.", timeout=6)); return
-        self.get_clipboard().set(remote_status.loader_script(remote_status.widget_url(self._phone_host, token)))
+        self.get_clipboard().set(remote_status.phone_script(self._phone_host, token))
         self.toasts.add_toast(Adw.Toast(title="Script copied. Send it to your phone only in a way you trust: it holds the key to the address.", timeout=8))
 
     def _ask_new_phone_key(self, *_args: object) -> None:

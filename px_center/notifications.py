@@ -7,6 +7,8 @@ private state folder; nothing leaves the computer.
 """
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 import json
@@ -139,7 +141,7 @@ class NotificationCenter:
 
     def save(self) -> bool:
         try:
-            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            private_folder(self.path.parent)
             temporary = self.path.with_suffix(".tmp")
             temporary.write_text(json.dumps({"items": [asdict(item) for item in self.items], "announced": self.announced,
                                              "snoozed": self.snoozed, "muted": sorted(self.muted)}), encoding="utf-8")

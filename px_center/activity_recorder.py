@@ -10,6 +10,8 @@ contacts a network service and changes nothing.
 """
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 from dataclasses import dataclass
 from datetime import date, datetime
 import json
@@ -62,7 +64,7 @@ def load_alert_state(path: Path | None = None) -> AlertState:
 
 def save_alert_state(state: AlertState, path: Path | None = None) -> None:
     path = path or _state_file()
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    private_folder(path.parent)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps({"drive_notified_on": state.drive_notified_on, "failed_notified": list(state.failed_notified),
                                      "disks_notified": list(state.disks_notified), "advisories_notified": list(state.advisories_notified)}), encoding="utf-8")

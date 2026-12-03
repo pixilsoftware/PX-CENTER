@@ -25,22 +25,28 @@ const ORDER = ['cpu', 'memory', 'network', 'battery', 'storage', 'temperature', 
 // The page of the app that a click on each widget opens.
 const PAGES = {cpu: 'performance', memory: 'performance', network: 'network', battery: 'hardware', storage: 'storage', temperature: 'sensors',
     system: 'dashboard', apps: 'performance', gpu: 'performance', wifi: 'network', updates: 'updates'};
-const FILES = ['extension.js', 'metadata.json', 'readings.js', 'stylesheet.css'];   // every file of this extension, in this order for its fingerprint
+const FILES = ['extension.js', 'metadata.json', 'readings.js', 'stylesheet.css', 'LICENSE-phosphor.txt', 'icon-apps-symbolic.svg', 'icon-battery-symbolic.svg', 'icon-cpu-symbolic.svg', 'icon-gauge-symbolic.svg', 'icon-gpu-symbolic.svg', 'icon-memory-symbolic.svg', 'icon-network-symbolic.svg', 'icon-storage-symbolic.svg', 'icon-system-symbolic.svg', 'icon-temperature-symbolic.svg', 'icon-updates-symbolic.svg', 'icon-warning-symbolic.svg', 'icon-wifi-symbolic.svg'];   // every file of this extension, in this order for its fingerprint
 const ONE_COLUMN_MAX = 4;   // the most large widgets in one column; more start another column
-// Each widget's own icon and colour (red, green, blue); its chart and icon chip use it. WARN marks a figure that needs attention.
+// Each widget's own icon (a Phosphor icon shipped beside this file, see glyph()) and colour (red, green, blue); its chart and icon chip use it. WARN marks a figure that needs attention.
 const LOOK = {
-    cpu: {icon: 'power-profile-performance-symbolic', color: [0.04, 0.52, 1.00]},
-    memory: {icon: 'media-flash-symbolic', color: [0.75, 0.35, 0.95]},
-    network: {icon: 'network-receive-symbolic', color: [0.19, 0.82, 0.35]},
-    battery: {icon: 'battery-full-symbolic', color: [0.39, 0.85, 0.42]},
-    storage: {icon: 'drive-harddisk-symbolic', color: [1.00, 0.62, 0.04]},
-    temperature: {icon: 'weather-clear-symbolic', color: [1.00, 0.42, 0.21]},
-    system: {icon: 'computer-symbolic', color: [0.39, 0.82, 1.00]},
-    apps: {icon: 'view-app-grid-symbolic', color: [0.45, 0.43, 0.96]},
-    gpu: {icon: 'video-display-symbolic', color: [0.95, 0.36, 0.62]},
-    wifi: {icon: 'network-wireless-symbolic', color: [0.20, 0.67, 0.96]},
-    updates: {icon: 'software-update-available-symbolic', color: [0.96, 0.72, 0.10]},
+    cpu: {icon: 'cpu', color: [0.04, 0.52, 1.00]},
+    memory: {icon: 'memory', color: [0.75, 0.35, 0.95]},
+    network: {icon: 'network', color: [0.19, 0.82, 0.35]},
+    battery: {icon: 'battery', color: [0.39, 0.85, 0.42]},
+    storage: {icon: 'storage', color: [1.00, 0.62, 0.04]},
+    temperature: {icon: 'temperature', color: [1.00, 0.42, 0.21]},
+    system: {icon: 'system', color: [0.39, 0.82, 1.00]},
+    apps: {icon: 'apps', color: [0.45, 0.43, 0.96]},
+    gpu: {icon: 'gpu', color: [0.95, 0.36, 0.62]},
+    wifi: {icon: 'wifi', color: [0.20, 0.67, 0.96]},
+    updates: {icon: 'updates', color: [0.96, 0.72, 0.10]},
 };
+// The icons are Phosphor's (MIT, see LICENSE-phosphor.txt), shipped beside this file as icon-NAME-symbolic.svg so they look
+// the same as the app's own and need nothing installed. ICON_FOLDER is set when the extension is enabled.
+let ICON_FOLDER = null;
+function glyph(name) {
+    return ICON_FOLDER ? Gio.FileIcon.new(Gio.File.new_for_path(GLib.build_filenamev([ICON_FOLDER, `icon-${name}-symbolic.svg`]))) : null;
+}
 const POWER_MODES = {'power-saver': 'Power Saver', balanced: 'Balanced', performance: 'Performance'};
 const WARN = [1.00, 0.27, 0.23];
 // The app's own colours for a chart: green fine, orange worth a look, red act now, and one calm colour for a plain figure.
@@ -59,7 +65,7 @@ const PANEL = {
     download: {title: 'Download speed', label: null, icon: null, needs: 'network'},
     upload: {title: 'Upload speed', label: null, icon: null, needs: 'network'},
     session: {title: 'Internet this session', label: null, icon: null, needs: 'network'},
-    battery: {title: 'Battery', label: null, icon: 'battery-full-symbolic', needs: 'battery'},
+    battery: {title: 'Battery', label: null, icon: 'battery', needs: 'battery'},
     power: {title: 'Power use', label: null, icon: null, needs: 'battery'},
     storage: {title: 'Main drive', label: 'DISK', icon: null, needs: 'storage'},
     load: {title: 'System load', label: 'LOAD', icon: null, needs: 'system'},
@@ -83,11 +89,10 @@ function readJson(path) {
 }
 
 function writeJson(path, value) {
-    GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o700);
-    const temporary = `${path}.tmp`;
-    GLib.file_set_contents(temporary, JSON.stringify(value, null, 2));
-    GLib.chmod(temporary, 0o600);
-    Gio.File.new_for_path(temporary).move(Gio.File.new_for_path(path), Gio.FileCopyFlags.OVERWRITE, null, null);
+    const folder = GLib.path_get_dirname(path);
+    GLib.mkdir_with_parents(folder, 0o700); GLib.chmod(folder, 0o700);   // mkdir leaves a folder that was already there as it was
+    // Written in one step and created private (0600): never readable by others, never seen half written.
+    GLib.file_set_contents_full(path, new TextEncoder().encode(JSON.stringify(value, null, 2)), GLib.FileSetContentsFlags.CONSISTENT, 0o600);
 }
 
 // A fingerprint of this extension's files. GNOME Shell reads an extension's code once per login, so the fingerprint taken
@@ -224,7 +229,7 @@ class Indicator extends PanelMenu.Button {
         this._items = {}; this._shown = null;
         this._syncing = false;   // only a person's click saves: updating a switch from code also emits "toggled"
         this.menu.box.add_style_class_name('mfc-menu');
-        this._attention = new PopupMenu.PopupImageMenuItem('', 'dialog-warning-symbolic', {style_class: 'mfc-menu-attention'});
+        this._attention = new PopupMenu.PopupImageMenuItem('', glyph('warning'), {style_class: 'mfc-menu-attention'});
         this._attention.connect('activate', () => launch(null, 'notifications'));
         this._attention.visible = false; this.menu.addMenuItem(this._attention);
         this._rows = {};
@@ -232,7 +237,7 @@ class Indicator extends PanelMenu.Button {
             const item = new PopupMenu.PopupBaseMenuItem({reactive: false, style_class: 'mfc-menu-row'});
             const [red, green, blue] = LOOK[key].color.map(part => Math.round(part * 255));
             const chip = new St.Bin({style_class: 'mfc-widget-chip', style: `background-color: rgb(${red}, ${green}, ${blue});`, y_align: Clutter.ActorAlign.CENTER,
-                child: new St.Icon({icon_name: LOOK[key].icon, style_class: 'mfc-widget-icon'})});
+                child: new St.Icon({gicon: glyph(LOOK[key].icon), style_class: 'mfc-widget-icon'})});
             const words = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
             const title = new St.Label({style_class: 'mfc-menu-title'}), detail = new St.Label({style_class: 'mfc-menu-detail'});
             words.add_child(title); words.add_child(detail);
@@ -298,10 +303,10 @@ class Indicator extends PanelMenu.Button {
         this._shown = [...keys]; this._items = {};
         this._box.destroy_all_children();
         // With nothing chosen the icon alone stays, so the menu can still be opened.
-        if (!keys.length) this._box.add_child(new St.Icon({icon_name: 'power-profile-performance-symbolic', style_class: 'system-status-icon'}));
+        if (!keys.length) this._box.add_child(new St.Icon({gicon: glyph('gauge'), style_class: 'system-status-icon'}));
         for (const key of keys) {
             const item = new St.BoxLayout({style_class: 'mfc-panel-item', y_align: Clutter.ActorAlign.CENTER});
-            if (PANEL[key].icon) item.add_child(new St.Icon({icon_name: PANEL[key].icon, style_class: 'mfc-panel-icon', y_align: Clutter.ActorAlign.CENTER}));
+            if (PANEL[key].icon) item.add_child(new St.Icon({gicon: glyph(PANEL[key].icon), style_class: 'mfc-panel-icon', y_align: Clutter.ActorAlign.CENTER}));
             const name = PANEL[key].label ? new St.Label({text: PANEL[key].label, y_align: Clutter.ActorAlign.CENTER, style_class: 'mfc-panel-name', opacity: 165}) : null;
             if (name) item.add_child(name);
             const label = new St.Label({text: '…', y_align: Clutter.ActorAlign.CENTER, style_class: 'mfc-panel-label'});
@@ -505,7 +510,7 @@ class DesktopWidgets {
         const pane = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'mfc-glass', x_expand: true, y_expand: true});
         const [red, green, blue] = LOOK[key].color.map(part => Math.round(part * 255));
         const chip = new St.Bin({style_class: 'mfc-widget-chip', style: `background-color: rgb(${red}, ${green}, ${blue});`, y_align: Clutter.ActorAlign.CENTER,
-            child: new St.Icon({icon_name: LOOK[key].icon, style_class: 'mfc-widget-icon'})});
+            child: new St.Icon({gicon: glyph(LOOK[key].icon), style_class: 'mfc-widget-icon'})});
         // Every label starts with some text: an empty one has no height, and the card would be measured too short.
         const title = new St.Label({style_class: 'mfc-widget-title', y_align: Clutter.ActorAlign.CENTER, x_expand: true, text: '…'});
         const heading = new St.BoxLayout({style_class: 'mfc-widget-heading'});
@@ -748,13 +753,17 @@ function sessionStore() {
 
 export default class PXCenterExtension extends Extension {
     enable() {
+        ICON_FOLDER = this.path;
         this._sampler = new Sampler(sessionStore());
         this._choices = null;
-        this._monitor = Gio.File.new_for_path(configDir()).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
-        // The app saves by renaming a temporary file over settings.json, so a rename counts too.
-        this._monitorId = this._monitor.connect('changed', (_monitor, file, otherFile) => {
-            if ([file, otherFile].some(item => item?.get_basename() === 'settings.json')) this._apply();
-        });
+        // The app saves by renaming a temporary file over settings.json, so a rename counts too. Watching can fail (no inotify
+        // watches left); the extension then still works and picks up settings at the next login.
+        try {
+            this._monitor = Gio.File.new_for_path(configDir()).monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            this._monitorId = this._monitor.connect('changed', (_monitor, file, otherFile) => {
+                if ([file, otherFile].some(item => item?.get_basename() === 'settings.json')) this._apply();
+            });
+        } catch (error) { this._monitor = null; logError(error, 'PX-CENTER: settings are not watched'); }
         // The app's state folder: say which copy of this extension is loaded, and follow the notification center.
         try { writeJson(GLib.build_filenamev([stateDir(), 'extension.json']), {loaded: LOADED}); } catch (error) { logError(error, 'PX-CENTER: could not note the loaded version'); }
         try {
@@ -766,10 +775,11 @@ export default class PXCenterExtension extends Extension {
         } catch (error) { this._stateMonitor = null; }
         this._updates = updatesSummary();
         this._apply();   // also starts the timer, at the pace chosen in Settings
-        this._tick();
+        try { this._tick(); } catch (error) { logError(error, 'PX-CENTER: the first reading failed'); }
     }
 
     disable() {
+        ICON_FOLDER = null;
         if (this._monitorsWatch) Main.layoutManager.disconnect(this._monitorsWatch);
         this._monitorsWatch = null;
         if (this._timer) GLib.source_remove(this._timer);
@@ -791,9 +801,13 @@ export default class PXCenterExtension extends Extension {
         this._choices = choices;
         if (same) return;
         if (choices.interval !== this._pace) {   // read at the chosen pace: faster is livelier, slower is easier on the battery
-            if (this._timer) GLib.source_remove(this._timer);
+            if (this._timer) { GLib.source_remove(this._timer); this._timer = null; }
             this._pace = choices.interval; if (this._sampler) this._sampler.interval = choices.interval;
-            this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, choices.interval, () => { this._tick(); return GLib.SOURCE_CONTINUE; });
+            this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, choices.interval, () => {
+                // One failed reading must never stop the timer: an exception here would remove the source for good.
+                try { this._tick(); } catch (error) { logError(error, 'PX-CENTER: a reading failed'); }
+                return GLib.SOURCE_CONTINUE;
+            });
         }
         if (this._indicator && choices.position !== this._position) { this._indicator.destroy(); this._indicator = null; }   // it moves to another part of the bar
         if (choices.indicator && !this._indicator) {

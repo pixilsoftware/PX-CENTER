@@ -98,8 +98,12 @@ class Preview(unittest.TestCase):
         self.assertEqual(asked, [["dnf5", "install", "--refresh", "--assumeno", str(self.path)]])
         self.assertEqual(preview.problem, ""); self.assertEqual(preview.lines, ("Update px-center 0.6.0-1.fc45",))
         self.assertIn(("upgrade", "px-center"), preview.plan)
-        step = exact(U.update_step(self.path), preview.plan)
-        self.assertEqual(step.command[-4:], ("dnf5", "install", "--assumeyes", str(self.path)))
+        step = U.update_step(self.path, "a" * 64, preview.plan)
+        from px_center.verified_install import HELPER
+        from px_center.exact_change import GUARD
+        self.assertEqual(step.command[:4], ("pkexec", "/usr/bin/python3", "-I", "-c")); self.assertEqual(step.command[4], HELPER)
+        self.assertIn(GUARD, step.command); self.assertEqual(step.command[-4:], ("dnf5", "install", "--assumeyes", "@FILES@"))
+        self.assertIn('"sha256": "' + "a" * 64, step.command[5])
 
     def test_refuses_a_change_that_takes_something_away(self):
         text = UPGRADE.replace("Transaction Summary", "Removing:\n other  x86_64  1.0-1  @System  1 MiB\n\nTransaction Summary")
@@ -109,7 +113,10 @@ class Preview(unittest.TestCase):
 
     def test_the_step_takes_only_a_downloaded_package(self):
         for path in (Path("relative/px-center-0.6.0.noarch.rpm"), Path("/tmp/evil.rpm"), Path("/tmp/px-center-0.6.0.noarch.rpm; rm -rf ~")):
-            with self.subTest(path=str(path)), self.assertRaises(ValueError): U.update_step(path)
+            with self.subTest(path=str(path)), self.assertRaises(ValueError): U.update_step(path, "a" * 64, (("upgrade", "px-center"),))
+        good = Path("/home/someone/.cache/px-center/update/px-center-0.6.0.noarch.rpm")
+        with self.assertRaises(ValueError): U.update_step(good, "", (("upgrade", "px-center"),))     # no fingerprint
+        with self.assertRaises(ValueError): U.update_step(good, "a" * 64, ())                         # nothing shown
 
 
 class ProjectFolder(unittest.TestCase):

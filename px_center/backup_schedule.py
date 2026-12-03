@@ -3,6 +3,8 @@
 Only this app's own two unit files in the user's systemd folder are written; nothing needs a password."""
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 import os
 from pathlib import Path
 import subprocess
@@ -46,7 +48,7 @@ class BackupSchedule:
         except (FileNotFoundError, subprocess.TimeoutExpired, OSError): return False
 
     def install(self) -> None:
-        self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        private_folder(self.folder)
         for path, text in self._expected().items(): path.write_text(text, encoding="utf-8"); path.chmod(0o600)
 
     def enable(self) -> bool:

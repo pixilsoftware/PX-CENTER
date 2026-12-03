@@ -169,11 +169,42 @@ class UpdatesSelectionTests(unittest.TestCase):
         view._checks[("Fedora packages", "pkg3")].set_active(True); view._checks[("Flatpak applications", "org.gnome.Maps")].set_active(True)
         self.assertTrue(view.install_selected_button.get_label().startswith("Install Selected (2"))
         self.assertEqual(view.plan(False), InstallPlan(("pkg3",), ("org.gnome.Maps",)))
-        self.assertEqual(view.plan(True), InstallPlan(None, None))   # container apps: none in this check
+        self.assertEqual(view.plan(True), InstallPlan(tuple(f"pkg{i}" for i in range(15)), ("org.gnome.Maps",)))   # every shown update by name, never "everything"
         view._select_items(Gtk.CheckButton(active=True), "Fedora packages", list(fedora.updates))  # "Select all" includes the folded rows
         self.assertEqual(len(view.plan(False).fedora), 15)
-        started = []; view.installer.install = lambda plan, *_a: started.append(plan)
-        view.installing = True; view.install(view.plan(True)); self.assertEqual(started, [])  # never two installs at once
+        started = []; view.installer.run = lambda steps, *_a: started.append(steps)
+        view.installing = True; view.install(view.plan(True), (("upgrade", "pkg1"),)); self.assertEqual(started, [])  # never two installs at once
+
+    def test_fedora_updates_are_held_to_what_was_shown(self):
+        from px_center.updates_view import held_steps
+        from px_center.exact_change import GUARD
+        plan = InstallPlan(("firefox",), ("org.gnome.Maps",))
+        with self.assertRaises(ValueError): held_steps(plan, ())          # not checked first: nothing is installed
+        steps = held_steps(plan, (("upgrade", "firefox"),))
+        self.assertIn(GUARD, steps[0].command); self.assertEqual(steps[0].command[-3:], ("upgrade", "--assumeyes", "firefox"))
+        self.assertEqual(steps[1].command[0], "flatpak")                  # Flatpak needs no administrator, nothing to hold
+        offline = held_steps(InstallPlan(("firefox",), offline=True), (("upgrade", "firefox"),))
+        self.assertIn(GUARD, offline[0].command); self.assertIn("--offline", offline[0].command)
+
+    def test_the_preview_asks_without_a_password_and_reads_the_table(self):
+        from px_center.update_installer import upgrade_preview
+        table = """Package  Arch  Version  Repository  Size
+Upgrading:
+ firefox  x86_64  147.0-1.fc44  updates  80 MiB
+   replacing firefox x86_64 146.0-1.fc44 @System 79 MiB
+Installing dependencies:
+ libfoo   x86_64  1.0-1.fc44    updates  1 MiB
+Removing:
+ oldthing x86_64  1.0-1.fc44    @System  1 MiB
+
+Transaction Summary:
+"""
+        asked = []
+        preview = upgrade_preview(("firefox", "-x", "firefox"), run=lambda args, **kw: asked.append(args) or subprocess.CompletedProcess(args, 1, table, ""))
+        self.assertEqual(asked, [["dnf5", "upgrade", "--refresh", "--assumeno", "firefox"]])   # no pkexec, no option-like name
+        self.assertEqual(preview.plan, (("install", "libfoo"), ("remove", "oldthing"), ("upgrade", "firefox")))
+        self.assertEqual(preview.taken_away, ("oldthing",)); self.assertIn("Update firefox 147.0-1.fc44", preview.lines)
+        self.assertTrue(upgrade_preview(("firefox",), run=lambda args, **kw: subprocess.CompletedProcess(args, 0, "Nothing to do.", "")).problem)
 
 
 # These tests are about this app's own changes. Package work that happens to be running on the computer the tests run on

@@ -108,13 +108,11 @@ KERNEL_PACKAGE = re.compile(r"^kernel(-debug|-rt|-rt-debug)?(-core|-modules|-mod
 
 
 def _version_key(evr: str):
-    """Order versions the way rpm does; falls back to plain text order without the rpm module."""
-    try:
-        import functools, rpm  # python3-rpm ships with Fedora
-        version, _sep, release = evr.rsplit(".", 1)[0].rpartition("-")
-        return functools.cmp_to_key(lambda a, b: rpm.labelCompare(("0",) + a, ("0",) + b))((version, release))
-    except (ImportError, ValueError):
-        return evr
+    """Order versions the way rpm does. Raises ImportError without the rpm module: plain text order would put 6.9 after
+    6.12, and this order decides which kernels are offered for removal, so it never guesses."""
+    import functools, rpm  # python3-rpm ships with Fedora (a Requires of the package)
+    version, _sep, release = evr.rsplit(".", 1)[0].rpartition("-")
+    return functools.cmp_to_key(lambda a, b: rpm.labelCompare(("0",) + a, ("0",) + b))((version, release))
 
 
 def kernel_cleanup(run: Run = _run, running: str | None = None) -> CleanupItem | None:
@@ -129,7 +127,8 @@ def kernel_cleanup(run: Run = _run, running: str | None = None) -> CleanupItem |
         if len(fields) != 3 or not KERNEL_PACKAGE.match(fields[0]): continue
         entry = versions.setdefault(fields[1], {"packages": [], "size": 0})
         entry["packages"].append(f"{fields[0]}-{fields[1]}"); entry["size"] += int(fields[2] or 0)
-    ordered = sorted(versions, key=_version_key, reverse=True)  # newest first
+    try: ordered = sorted(versions, key=_version_key, reverse=True)  # newest first
+    except ImportError: return None   # without a reliable order, no kernel is offered for removal
     keep = {running, ordered[0]} if ordered else {running}
     fallback = next((version for version in ordered if version not in keep), None)
     if fallback: keep.add(fallback)
@@ -263,7 +262,12 @@ def parse_repositories(text: str) -> list[Repository]:
     return sorted((repo for repo in repos if not repo.id.endswith(hidden)), key=lambda repo: (["Fedora", "RPM Fusion", "Third party"].index(repo.group), repo.id))
 
 
+REPO_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*")
+
+
 def repository_step(repo: Repository, enable: bool) -> Step:
+    """Raises ValueError for an id that is not a plain name ("*" would mean every repository, "-x" an option)."""
+    if not REPO_ID.fullmatch(repo.id): raise ValueError("this software source has an unusual name, so it is left as it is")
     return Step(f"{'Turn on' if enable else 'Turn off'} {repo.name}", ("pkexec", "dnf5", "config-manager", "setopt", f"{repo.id}.enabled={1 if enable else 0}"),
                 done="Turned on." if enable else "Turned off.")
 
@@ -325,10 +329,47 @@ def fedora_release(run: Run = _run) -> int:
 RPMFUSION_URL = "https://mirrors.rpmfusion.org/{kind}/fedora/rpmfusion-{kind}-release-{version}.noarch.rpm"
 
 
-def rpmfusion_step(fedora: int) -> Step:
-    """RPM Fusion's own documented way: install its two release packages (the repositories and their keys)."""
-    return Step("Turn on RPM Fusion", ("pkexec", "dnf5", "install", "--assumeyes", RPMFUSION_URL.format(kind="free", version=fedora),
-                                       RPMFUSION_URL.format(kind="nonfree", version=fedora)), stop_on_failure=True, done="RPM Fusion is on.")
+RPMFUSION_KEYS = Path("/usr/share/distribution-gpg-keys/rpmfusion")   # shipped by Fedora's own signed package distribution-gpg-keys
+RPMFUSION_MAX = 2 * 1024 * 1024   # a release package is about 10 kB; anything far larger is not it
+
+
+def rpmfusion_keys(fedora: int, folder: Path = RPMFUSION_KEYS) -> dict[str, Path]:
+    """RPM Fusion's signing keys for this Fedora version, as Fedora ships them: {"free": path, "nonfree": path}."""
+    return {kind: folder / f"RPM-GPG-KEY-rpmfusion-{kind}-fedora-{fedora}" for kind in ("free", "nonfree")}
+
+
+def keys_package_step() -> Step:
+    """Fedora's package of other projects' signing keys (signed by Fedora), needed to check RPM Fusion's packages."""
+    return Step("Install Fedora's copy of RPM Fusion's keys", ("pkexec", "dnf5", "install", "--assumeyes", "distribution-gpg-keys"), done="Installed.")
+
+
+def download_rpmfusion(fedora: int, folder: Path, fetch: Callable[[str, int], bytes] | None = None) -> dict[str, Path] | str:
+    """RPM Fusion's two release packages, downloaded into the person's own private folder. They are checked later, by
+    the administrator, against the keys Fedora ships (verified_install). Returns {"free": path, "nonfree": path} or a
+    sentence saying why not."""
+    from px_center.app_update import _fetch
+    from px_center.private_files import open_private, private_folder
+    if not 30 <= fedora <= 99: return "The Fedora version could not be read, so RPM Fusion was not set up."
+    private_folder(folder); found = {}
+    for kind in ("free", "nonfree"):
+        try: data = (fetch or _fetch)(RPMFUSION_URL.format(kind=kind, version=fedora), RPMFUSION_MAX)
+        except (OSError, ValueError): return "RPM Fusion's server could not be reached. Check the internet connection and try again."
+        path = folder / f"rpmfusion-{kind}-release-{fedora}.noarch.rpm"
+        with open_private(path, "wb") as handle: handle.write(data)
+        found[kind] = path
+    return found
+
+
+def rpmfusion_step(fedora: int, files: dict[str, Path], plan: tuple[tuple[str, str], ...]) -> Step:
+    """Install RPM Fusion's two release packages only as copies the administrator checked against the keys Fedora ships,
+    then add those keys so everything from RPM Fusion afterwards is checked too; held to the shown plan."""
+    from px_center.exact_change import GUARD
+    from px_center.verified_install import verified_step
+    keys = rpmfusion_keys(fedora)
+    items = [{"path": str(files[kind]), "name": f"rpmfusion-{kind}-release", "key": str(keys[kind])} for kind in ("free", "nonfree")]
+    install = ("/usr/bin/python3", "-I", "-c", GUARD, json.dumps([list(row) for row in plan]), "--",
+               "dnf5", "install", "--assumeyes", "--setopt=localpkg_gpgcheck=1", "@FILES@")
+    return verified_step("Turn on RPM Fusion", items, install, keys=(str(keys["free"]), str(keys["nonfree"])), done="RPM Fusion is on.")
 
 
 def flathub_steps(sources: SoftwareSources) -> list[Step]:

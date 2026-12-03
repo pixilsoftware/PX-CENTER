@@ -10,6 +10,8 @@ never taken for a whole one, and the next one carries on from what was already c
 """
 from __future__ import annotations
 
+from px_center.private_files import open_private, private_folder, write_private
+
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
@@ -88,7 +90,7 @@ def load_config(path: Path | None = None, home: Path | None = None) -> BackupCon
 
 
 def save_config(config: BackupConfig, path: Path | None = None) -> None:
-    path = path or config_path(); path.parent.mkdir(parents=True, exist_ok=True)
+    path = path or config_path(); private_folder(path.parent)
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps({"sources": list(config.sources), "loose": config.loose, "destination": config.destination, "keep": config.keep,
                                      "auto": config.auto, "remind_days": config.remind_days}, indent=2), encoding="utf-8")
@@ -126,7 +128,7 @@ def save_record(record: Record, path: Path | None = None) -> None:
     """Never stops a backup: a record that cannot be written only means the reminder knows less."""
     path = path or state_path()
     try:
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True); temporary = path.with_suffix(".tmp")
+        private_folder(path.parent); temporary = path.with_suffix(".tmp")
         temporary.write_text(json.dumps({"destination": record.destination, "last_success": record.last_success.isoformat() if record.last_success else None,
                                          "auto_at": record.auto_at.isoformat() if record.auto_at else None, "auto_ok": record.auto_ok, "auto_message": record.auto_message}, indent=2), encoding="utf-8")
         os.replace(temporary, path)
@@ -334,6 +336,16 @@ def _is_version_folder(path: Path) -> bool:
     except OSError: return False
 
 
+def _inside(folder: Path, name: str) -> bool:
+    """True for a plain relative folder name that stays inside ``folder`` ("Documents", "Projects/site"); never an
+    absolute path, "..", or a link that leads out. A version's own note names its folders, and the note could have been
+    changed on the drive, so a name is used only after this."""
+    relative = Path(name)
+    if not name or relative.is_absolute() or any(part in ("", ".", "..") for part in relative.parts): return False
+    try: return (folder / relative).resolve().is_relative_to(folder.resolve())
+    except (OSError, ValueError): return False
+
+
 def read_version(path: Path) -> Version | None:
     if not _is_version_folder(path): return None
     try: created = datetime.strptime(path.name, STAMP)
@@ -343,7 +355,7 @@ def read_version(path: Path) -> Version | None:
     if not isinstance(info, dict): info = {}
     def number(key: str) -> int:
         value = info.get(key); return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
-    sources = tuple(item for item in info.get("sources", []) if isinstance(item, str)) if isinstance(info.get("sources"), list) else ()
+    sources = tuple(item for item in info.get("sources", []) if isinstance(item, str) and _inside(path, item)) if isinstance(info.get("sources"), list) else ()
     errors = tuple((str(item[0]), str(item[1])) for item in info.get("errors", []) if isinstance(item, list) and len(item) == 2) if isinstance(info.get("errors"), list) else ()
     present = tuple(source for source in sources if (path / source).is_dir()) if sources else tuple(sorted(entry.name for entry in path.iterdir() if entry.is_dir()))
     return Version(path, created, present, number("files"), number("size"), number("copied"), errors, max(number("error_count"), len(errors)), number("loose_files"))
@@ -584,6 +596,8 @@ def _run_backup(config: BackupConfig, home: Path, job: Job, progress: Progress |
                 sources: tuple[str, ...], files: tuple[str, ...]) -> Outcome:
     working = root / IN_PROGRESS
     try:
+        # A link here could lead the cleanup below into another folder and delete what is there: refused, never followed.
+        if root.is_symlink() or working.is_symlink(): return Outcome(False, "The backup folder on the drive is a link to somewhere else, so nothing was copied or deleted. Remove that link and try again.")
         working.mkdir(parents=True, exist_ok=True)
         wanted = {Path(source).parts[0] for source in sources} | set(files)
         for entry in list(working.iterdir()):     # left by a stopped run for folders no longer chosen
@@ -624,6 +638,15 @@ def restore_target(home: Path, version: Version, source: str) -> Path:
     return home / RESTORE_FOLDER / version.path.name / source if source != LOOSE else home / RESTORE_FOLDER / version.path.name
 
 
+def free_target(target: Path) -> Path:
+    """``target`` if nothing is there yet, else "<name> (2)", "(3)"…: a restore never writes into an existing folder."""
+    if not target.exists() and not target.is_symlink(): return target
+    for number in range(2, 1000):
+        other = target.with_name(f"{target.name} ({number})")
+        if not other.exists() and not other.is_symlink(): return other
+    raise OSError("no free name for the restored copy")
+
+
 def plan_restore(version: Version, source: str, home: Path | None = None, job: Job | None = None) -> Plan:
     home = home or Path.home(); job = job or Job()
     if source not in version.restorable or not (version.path / source).is_dir(): return Plan(False, "That folder is not in this version.")
@@ -644,11 +667,14 @@ def plan_restore(version: Version, source: str, home: Path | None = None, job: J
 
 
 def run_restore(version: Version, source: str, home: Path | None = None, job: Job | None = None, progress: Progress | None = None) -> Outcome:
-    """Copies one folder of a version to "Restored from backup/<date>/<folder>" in the home folder."""
+    """Copies one folder of a version to "Restored from backup/<date>/<folder>" in the home folder; a new folder each
+    time ("<folder> (2)" when that one is there already), so nothing that exists is ever overwritten."""
     home = home or Path.home(); job = job or Job()
     if source not in version.restorable or not (version.path / source).is_dir(): return Outcome(False, "That folder is not in this version.")
-    target = restore_target(home, version, source)
-    try: target.mkdir(parents=True, exist_ok=True)
+    try:
+        target = free_target(restore_target(home, version, source))
+        if not target.resolve().is_relative_to((home / RESTORE_FOLDER).resolve()): return Outcome(False, "That folder is not in this version.")
+        target.mkdir(parents=True, exist_ok=False)
     except OSError as error: return Outcome(False, f"The folder for the restored copy could not be made: {error.strerror or error}.")
     code, summary, errors = job.run(restore_command(version.path, source, target), home, progress)
     if job.cancelled: return Outcome(False, f"Stopped. What was already copied is in {target}.", cancelled=True)

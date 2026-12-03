@@ -104,20 +104,18 @@ class RemoteStatusTests(unittest.TestCase):
         finally: server.shutdown(); server.server_close()
         script = scriptable_script("http://h:1/status/a.json", live_url("h", "a", 1)); self.assertIn('const LIVE = "http://h:1/live/a";', script); self.assertIn("5 * 60 * 1000", script)
 
-    def test_the_phone_fetches_the_widget_code_itself_so_the_script_is_pasted_only_once(self):
+    def test_the_pasted_widget_only_downloads_figures_never_code(self):
         from http.server import ThreadingHTTPServer
-        from px_center.remote_status import loader_script, widget_url
+        from px_center.remote_status import phone_script, PASTE_AGAIN
+        script = phone_script("laptop.tail1.ts.net", "abc", 47631)
+        self.assertIn('const URL = "http://laptop.tail1.ts.net:47631/status/abc.json";', script); self.assertIn('const LIVE = "http://laptop.tail1.ts.net:47631/live/abc";', script)
+        for running_code in ("new Function", "eval(", "importModule", "loadString"): self.assertNotIn(running_code, script)   # it keeps the last figures, never code
         token = "k" * 43; server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(token, lambda: {"at": "now"}))
         threading.Thread(target=server.serve_forever, daemon=True).start(); port = server.server_address[1]; base = f"http://127.0.0.1:{port}"
-        try:
-            with urllib.request.urlopen(f"{base}/widget/{token}.js", timeout=5) as reply: code = reply.read().decode()
-            self.assertIn(f'const URL = "http://127.0.0.1:{port}/status/{token}.json";', code); self.assertIn(f'const LIVE = "http://127.0.0.1:{port}/live/{token}";', code); self.assertIn("ListWidget", code)
+        try:   # an older pasted script still asks for code: it gets only a fixed note asking to paste the new one
+            with urllib.request.urlopen(f"{base}/widget/{token}.js", timeout=5) as reply: self.assertEqual(reply.read().decode(), PASTE_AGAIN)
             with self.assertRaises(urllib.error.HTTPError): urllib.request.urlopen(f"{base}/widget/wrong.js", timeout=5)
-            odd = urllib.request.Request(f"{base}/widget/{token}.js", headers={"Host": 'evil.example"; alert(1)//'})
-            with self.assertRaises(urllib.error.HTTPError): urllib.request.urlopen(odd, timeout=5)                      # an odd host name never ends up inside the code
         finally: server.shutdown(); server.server_close()
-        loader = loader_script(widget_url("laptop.tail1.ts.net", "abc", 47631))
-        self.assertIn('const WIDGET = "http://laptop.tail1.ts.net:47631/widget/abc.js";', loader); self.assertIn("my-computer-widget.js", loader); self.assertEqual(loader.count("new Request("), 1)
 
     def test_power_state_tells_mains_from_battery_and_how_long_it_lasts(self):
         from px_center.remote_status import power_state

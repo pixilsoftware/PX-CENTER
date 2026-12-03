@@ -16,6 +16,7 @@ UNIT_NAME = re.compile(r"[A-Za-z0-9@_.:\\-]+\.service")
 PROTECTED = re.compile(
     r"^(systemd-.*|dbus.*|gdm|sddm|lightdm|greetd|user@.*|user-runtime-dir@.*|getty@.*|serial-getty@.*|polkit|NetworkManager.*|wpa_supplicant|iwd|"
     r"accounts-daemon|udisks2|upower|rtkit-daemon|plymouth.*|auditd|firewalld|dracut.*|kmod.*|lvm2.*|dm-event|selinux.*|sssd.*|initrd.*|emergency|rescue|"
+    r"display-manager|sshd|chronyd|crond|"
     r"gnome-shell.*|org\.gnome\.Shell.*|org\.gnome\.SettingsDaemon.*|gnome-session.*|xdg-.*|pipewire.*|wireplumber|at-spi.*|gvfs.*|dconf.*|ibus.*|gnome-keyring.*|gcr-ssh-agent)$")
 OWN = re.compile(r"^px-center-.*$")
 PROTECTED_REASON = "The computer needs this service to start, sign in, stay online or stay secure, so it cannot be changed here."

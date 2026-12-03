@@ -90,7 +90,8 @@ def about_text(facts: dict[str, str], timings: list[tuple[str, float, str]], now
              "               No serial numbers, network addresses or unique identifiers. They let the person helping you run the app on your readings.",
              "",
              "The pictures show what the pages show. That can include your name and user name (on the Security page), the name of your Wi-Fi network,",
-             "the names of your folders and drives, and the names of the apps you have installed. Look through them before you send the file.", "",
+             "the names of your folders and drives, and the names of the apps you have installed. Look through them before you send the file,",
+             "and share it only with someone you trust: never attach it to a public issue or forum post.", "",
              "The window", "----------"]
     lines += [f"{name}: {value}" for name, value in facts.items()]
     lines += ["", "Each page", "---------"]

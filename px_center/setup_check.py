@@ -38,20 +38,13 @@ def journal_closed(groups: Callable[[], list[int]] = os.getgroups, name_of: Call
     return not names & set(JOURNAL_GROUPS)
 
 
-def find_gaps(power_locked: Callable[[], bool] | None = None, journal: Callable[[], bool] = journal_closed, extension=None, leftovers: Callable[[], dict] | None = None,
+def find_gaps(journal: Callable[[], bool] = journal_closed, extension=None, leftovers: Callable[[], dict] | None = None,
               offer_login: bool = False, opens_at_login: Callable[[], bool] | None = None) -> list[Gap]:
-    """Every gap on this computer, in the order shown. Each check is cheap and needs no password; one that fails is skipped.
+    """Every gap on this computer, in the order shown. Processor power is never one of them: opening it weakens the
+    computer's security (see power_access), so it is offered only on the Sensors page, on its own, with that warning.
+    Each check is cheap and needs no password; one that fails is skipped.
     ``offer_login`` adds the suggestion to open PX-CENTER at login (made once, on the first run), unless it already does."""
     gaps: list[Gap] = []
-    try:
-        if power_locked is None:
-            from px_center.sensors import SensorCollector
-            power_locked = SensorCollector().power_locked
-        if power_locked() and not power_access.rule_installed():
-            gaps.append(Gap("power", "Processor power", "See how much power the processor uses, on Sensors, the Dashboard and the top bar. "
-                            "Fedora keeps this figure for administrators.", "power-profile-performance-symbolic", True, False))
-    except Exception:
-        pass
     try:
         if journal():
             gaps.append(Gap("journal", "System messages", "Read the messages the whole system writes, on Diagnostics & Logs. Without it only your own apps' "
@@ -97,7 +90,6 @@ def password_step(gaps: list[Gap], user: str | None = None) -> Step | None:
     """One step for every gap that needs the password, so it is typed once. None when none does."""
     parts = []
     keys = {gap.key for gap in gaps if gap.password}
-    if "power" in keys: parts.append(power_access.enable_script())
     if "journal" in keys:
         name = user or getpass.getuser()
         if not name or not name.replace("-", "").replace("_", "").replace(".", "").isalnum(): return None   # never a name that could be read as more than a name

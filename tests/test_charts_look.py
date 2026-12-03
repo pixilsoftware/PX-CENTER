@@ -135,27 +135,27 @@ class SetupCheckTests(unittest.TestCase):
         from unittest import mock
         from px_center import setup_check
         with mock.patch.object(setup_check.power_access, "rule_installed", return_value=False):
-            self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: False, journal=lambda: False, extension=self._extension()), [])
+            self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, journal=lambda: False, extension=self._extension()), [])
 
     def test_each_gap_is_found_and_in_order(self):
         from unittest import mock
         from px_center import setup_check
         with mock.patch.object(setup_check.power_access, "rule_installed", return_value=False):
-            gaps = setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: True, journal=lambda: True, extension=self._extension(up_to_date=False, extensions_off=True))
-        self.assertEqual([gap.key for gap in gaps], ["power", "journal", "extension", "extensions_off"])
-        leftover = setup_check.find_gaps(leftovers=lambda: {"extension": "/x", "units": []}, power_locked=lambda: False, journal=lambda: False, extension=self._extension())
+            gaps = setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, journal=lambda: True, extension=self._extension(up_to_date=False, extensions_off=True))
+        self.assertEqual([gap.key for gap in gaps], ["journal", "extension", "extensions_off"])   # never processor power: see power_access
+        leftover = setup_check.find_gaps(leftovers=lambda: {"extension": "/x", "units": []}, journal=lambda: False, extension=self._extension())
         self.assertEqual([(gap.key, gap.password) for gap in leftover], [("old_install", False)])   # the old name's pieces, removed without a password
-        self.assertEqual([gap.password for gap in gaps], [True, True, False, False])
-        with mock.patch.object(setup_check.power_access, "rule_installed", return_value=True):   # already opened by our rule: nothing to ask
-            self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: True, journal=lambda: False, extension=self._extension()), [])
-        self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: False, journal=lambda: False, extension=self._extension(can_start=False, installed=False)), [])   # not GNOME: nothing to offer
+        self.assertEqual([gap.password for gap in gaps], [True, False, False])
+        with mock.patch.object(setup_check.power_access, "rule_installed", return_value=True):
+            self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, journal=lambda: False, extension=self._extension()), [])
+        self.assertEqual(setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, journal=lambda: False, extension=self._extension(can_start=False, installed=False)), [])   # not GNOME: nothing to offer
 
     def test_one_password_for_everything_that_needs_it_and_only_a_plain_user_name(self):
         from px_center import setup_check
-        gaps = setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, power_locked=lambda: False, journal=lambda: True, extension=self._extension())
+        gaps = setup_check.find_gaps(leftovers=lambda: {'extension': None, 'units': []}, journal=lambda: True, extension=self._extension())
         step = setup_check.password_step([setup_check.Gap("power", "", "", "", True, False)] + gaps, user="sam.k")
         self.assertEqual(step.command[:3], ("pkexec", "/usr/bin/sh", "-c"))
-        self.assertIn("70-px-center-processor-power.rules", step.command[3]); self.assertIn("usermod -aG systemd-journal sam.k", step.command[3])
+        self.assertNotIn("processor-power", step.command[3]); self.assertIn("usermod -aG systemd-journal sam.k", step.command[3])   # power is never given from here
         self.assertIsNone(setup_check.password_step(gaps, user="x; rm -rf /"))
         self.assertIsNone(setup_check.password_step([setup_check.Gap("extension", "", "", "", False, True)], user="a"))
 

@@ -48,7 +48,8 @@ class DiagnosticsView(Gtk.ScrolledWindow):
         self.problem_button.connect("clicked", self._ask_problem_report)
         report_buttons = Gtk.Box(spacing=12); report_buttons.append(self.report_button); report_buttons.append(self.problem_button); report.append(report_buttons)
         self.problem_note = make_caption("Something looks wrong on this computer? Save Problem Report makes one file with a picture of every page as it looks here, "
-                                         "so the person helping you sees exactly what you see. Nothing is sent; you choose where to save it.")
+                                         "so the person helping you sees exactly what you see. Nothing is sent; you choose where to save it. "
+                                         "Its pictures can show your name, Wi-Fi network and folder names: share it only with someone you trust, never in a public place such as a public issue.")
         report.append(self.problem_note); content.append(report)
         controls = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, column_spacing=10, row_spacing=10, min_children_per_line=1, max_children_per_line=3, homogeneous=True); content.append(controls)   # three equal filters across the page
         self.severity = Gtk.DropDown.new_from_strings(["All available severities", "Errors and critical", "Warnings", "Informational"]); controls.append(self._filter_group("Severity", self.severity))
@@ -339,7 +340,7 @@ class DiagnosticsView(Gtk.ScrolledWindow):
             try:
                 from pathlib import Path
                 problem_report.write_bundle(Path(target.get_path()), about, report, problem_report.read_error_log(), pictures)
-                self.problem_note.set_label(f"Saved to {target.get_path()}: {plural(len(pictures), 'picture')} and the report. Look through it before you send it.")
+                self.problem_note.set_label(f"Saved to {target.get_path()}: {plural(len(pictures), 'picture')} and the report. Look through it before you send it, and never post it publicly.")
             except (OSError, TypeError) as failure:
                 self.problem_note.set_label(f"The report could not be saved there: {failure}. Choose another folder.")
         dialog.save(self.get_root(), None, chosen)

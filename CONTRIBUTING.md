@@ -1,12 +1,14 @@
 # Contributing to PX-CENTER
 
-Thank you for helping. Bug reports, ideas and code are all welcome.
+Thank you for helping. Bug reports, ideas and code are all welcome. Everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Reporting a problem
 
 [Open an issue](https://github.com/pixilsoftware/PX-CENTER/issues/new) with your Fedora version, the PX-CENTER
-version (Settings → This version) and what you saw. A problem report from **Diagnostics & Logs → Save Problem Report**
-helps most; look through it before you attach it, as its pictures may show names you see on screen.
+version (Settings → This version) and what you saw. Issues are public: do not paste anything personal, and never
+attach a problem report from **Diagnostics & Logs → Save Problem Report** to an issue, as its pictures show what was
+on your screen. If it is needed, we will ask, and you decide whether to share it privately.
 
 Security problems go privately, as [SECURITY](SECURITY.md) explains, not in a public issue.
 

@@ -143,10 +143,15 @@ keep their data in your home folder, readable only by you. There is no tracking 
 
 ## When something looks wrong
 
+[Open an issue](https://github.com/pixilsoftware/PX-CENTER/issues/new) and describe what you saw, with your Fedora
+version and the PX-CENTER version (Settings → This version). **Issues are public:** do not paste anything personal
+into them.
+
 **Diagnostics & Logs → Save Problem Report** makes one file with a picture of every page, the system report, the
 app's own errors and the readings the hardware pages use. It leaves out your user name, computer name, addresses and
-serial numbers; the pictures may still show names you see on screen, so look through it before you send it. Nothing
-is sent by the app. Then [open an issue](https://github.com/pixilsoftware/PX-CENTER/issues/new) and attach it.
+serial numbers, but its pictures show what was on your screen, which can include your name, your Wi-Fi network and
+folder names. Nothing is sent by the app. **Never attach it to a public issue.** If we need it, we will ask, and you
+decide whether to share it privately after looking through it.
 
 ## Build from source
 

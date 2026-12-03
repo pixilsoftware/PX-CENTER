@@ -52,8 +52,9 @@ def disable_step() -> Step:
 ENABLE_QUESTION = ("Fedora lets only an administrator read how much power the processor uses, so this page cannot show it.\n\n"
                    "Turning this on writes one small system rule that lets every user and every program on this computer read that figure, "
                    "now and after each restart. Nothing else is changed, and you can turn it off again here.\n\n"
-                   "Why it is closed by default: read thousands of times a second, the figure can hint at what another program is computing. "
-                   "On a personal computer that only you use the risk is small; on a shared computer, leave it off.\n\n"
+                   "This weakens the computer's security. Linux closed this figure in 2020 because of a known attack (PLATYPUS, CVE-2020-8694): "
+                   "a program that reads it thousands of times a second can work out secrets other programs compute, such as encryption keys. "
+                   "Turn it on only on a personal computer that only you use, where you trust every program you run. On a shared or work computer, leave it off.\n\n"
                    f"The rule is saved as {RULE_PATH}. You will be asked for your password.")
 DISABLE_QUESTION = ("This removes the rule PX-CENTER wrote and closes the processor's power figure to ordinary users again, the way Fedora ships. "
                     "The Sensors page and the Dashboard will stop showing processor power.\n\nYou will be asked for your password.")

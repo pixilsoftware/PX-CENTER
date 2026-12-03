@@ -36,7 +36,7 @@ class OpenAtLogin(unittest.TestCase):
 
 class FirstRun(unittest.TestCase):
     def gaps(self, **kw):
-        nothing = dict(power_locked=lambda: False, journal=lambda: False, leftovers=lambda: {"extension": None, "units": []},
+        nothing = dict(journal=lambda: False, leftovers=lambda: {"extension": None, "units": []},
                        extension=type("E", (), {"status": lambda self: type("S", (), {"can_start": False})()})())
         return [gap.key for gap in setup_check.find_gaps(**nothing, **kw)]
 

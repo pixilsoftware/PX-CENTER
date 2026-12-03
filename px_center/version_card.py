@@ -28,6 +28,12 @@ class VersionCard(ListCard):
         self.row.set_subtitle_lines(3)
         self.button = Gtk.Button(label="Check for Updates", valign=Gtk.Align.CENTER); self.button.connect("clicked", self._clicked)
         self.row.add_suffix(self.button); self.add(self.row)
+        from px_center import terms
+        from px_center.settings import load_settings
+        when = (load_settings().terms_accepted or "").split(" ")
+        terms_row = Adw.ActionRow(title="Terms of use", subtitle=f"Accepted on {when[2]}" if len(when) == 3 and terms.accepted(load_settings()) else "Free software, without warranty; used at your own risk")
+        read = Gtk.Button(label="Read", valign=Gtk.Align.CENTER); read.connect("clicked", lambda *_a: terms.TermsDialog().present(self))
+        terms_row.add_suffix(read); self.add(terms_row)
         self.task = TaskPanel(); self.append(self.task)
         self._next = self._check   # what the button does now: check, then pull or update
         if self.folder: threading.Thread(target=self._read_folder, daemon=True).start()

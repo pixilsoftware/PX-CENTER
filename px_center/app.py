@@ -496,7 +496,19 @@ class PXCenter(Adw.Application):
         first = window is None
         if window is None: window = MainWindow(application)
         window.present()
-        if first: GLib.timeout_add(1500, lambda: (self._offer_setup(window), GLib.SOURCE_REMOVE)[1])
+        if first: self._ask_terms(window)
+
+    def _ask_terms(self, window) -> None:
+        """The terms of use, accepted once before anything else is offered; Quit closes the app."""
+        from px_center import terms
+        from px_center.settings import load_settings, update_settings
+        def go_on() -> None: GLib.timeout_add(1500, lambda: (self._offer_setup(window), GLib.SOURCE_REMOVE)[1])
+        if terms.accepted(load_settings()): go_on(); return
+        def accept() -> None:
+            try: update_settings(terms_accepted=terms.record())
+            except OSError: pass   # asked again next time, nothing else changes
+            go_on()
+        terms.TermsDialog(accept, self.quit).present(window)
 
     def _offer_setup(self, window, forced: bool = False) -> None:
         """When the app opens: if this computer is missing a permission or the top bar extension, say so once, in a small

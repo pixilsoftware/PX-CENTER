@@ -47,6 +47,7 @@ class Settings:
     shell_fahrenheit: bool = False          # top bar and widgets show temperatures in °F
     sidebar_folded: bool = False            # the app's side menu shows icons only, so pages get the width
     login_offered: bool = False             # the first-run window has already suggested opening PX-CENTER at login
+    terms_accepted: str = ""                # what was accepted: "terms-version app-version date" (see terms.py); empty: not yet
     setup_never_ask: bool = False           # the first-run window that lists missing permissions is not shown again (Settings still opens it)
     shell_bits: bool = False                # top bar and widgets show network speed in bits (Mbit/s), as internet plans are sold
     desktop_widgets: tuple[str, ...] = ("cpu", "memory", "network")
@@ -96,6 +97,8 @@ def _clean(raw: dict) -> Settings:
                 values[item.name] = tuple(dict.fromkeys(name for name in value if name in CHOICES[item.name]))
             else:
                 values[item.name] = getattr(defaults, item.name)
+        elif isinstance(getattr(defaults, item.name), str):
+            values[item.name] = value if isinstance(value, str) and len(value) <= 80 else getattr(defaults, item.name)
         elif isinstance(getattr(defaults, item.name), bool):
             values[item.name] = value if isinstance(value, bool) else getattr(defaults, item.name)
         else:

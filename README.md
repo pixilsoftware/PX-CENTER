@@ -4,8 +4,8 @@
 
 <p align="center">
   <a href="https://github.com/pixilsoftware/PX-CENTER/releases/latest"><img src="https://img.shields.io/github/v/release/pixilsoftware/PX-CENTER?label=version&color=FDB900&style=for-the-badge" alt="Latest version"></a>
-  <img src="https://img.shields.io/badge/Fedora-44%20%7C%2045-51A2DA?style=for-the-badge&logo=fedora&logoColor=white" alt="Fedora 44 and 45">
-  <img src="https://img.shields.io/badge/GNOME-GTK%204%20%2B%20libadwaita-4A86CF?style=for-the-badge&logo=gnome&logoColor=white" alt="GTK 4 and libadwaita">
+  <img src="https://img.shields.io/badge/for%20Fedora-44%20%7C%2045-51A2DA?style=for-the-badge" alt="For Fedora 44 and 45">
+  <img src="https://img.shields.io/badge/built%20with-GTK%204%20%2B%20libadwaita-4A86CF?style=for-the-badge" alt="Built with GTK 4 and libadwaita">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2EC27E?style=for-the-badge" alt="MIT licence"></a>
 </p>
 
@@ -20,7 +20,8 @@
   <a href="#install"><b>Install</b></a> ·
   <a href="#what-you-get"><b>Features</b></a> ·
   <a href="#safe-by-design"><b>Safe by design</b></a> ·
-  <a href="#privacy"><b>Privacy</b></a>
+  <a href="#privacy"><b>Privacy</b></a> ·
+  <a href="#terms-of-use"><b>Terms</b></a>
 </p>
 
 ---
@@ -173,16 +174,28 @@ Run the tests with:
 python3 -B -m unittest discover -s tests
 ```
 
-## Beta
+## Terms of use
 
-PX-CENTER is in beta and still being tested. Use it at your own risk: Pixil Software is not responsible for any results or
-damage that come from using it. Every change to the computer is listed and asked for first.
+PX-CENTER asks you to accept these terms the first time it opens, and shows them again in **Settings → This version**.
+
+- **Free software, without warranty.** PX-CENTER is free software under the MIT License, provided "as is", without warranty of any kind.
+- **In beta.** It is still being tested. It reads your computer and, only when you ask, changes it: installs and removes software, applies updates, cleans up files and changes settings. Any change to a computer can go wrong, including lost data or a computer that does not start.
+- **Your decisions.** Every change is shown to you first and runs only when you confirm it. You are responsible for the changes you confirm. Back up anything important before making changes.
+- **No liability.** To the fullest extent the law allows, Pixil Software and the people who contribute to PX-CENTER are not liable for any damage, data loss or other harm that comes from using it.
+- **Independent.** PX-CENTER is an independent project. It is not affiliated with, endorsed or sponsored by the Fedora Project, Red Hat, the GNOME Foundation or Cloudflare. Their names belong to their owners and are used only to say what PX-CENTER works with.
+
+The full warranty disclaimer and limitation of liability are in the [MIT License](LICENSE).
 
 ## License
 
-MIT, © 2026 Pixil Software. See [LICENSE](LICENSE).
+MIT, © 2026 Pixil Software. See [LICENSE](LICENSE). Contributions are welcome under the same licence; see
+[CONTRIBUTING](CONTRIBUTING.md). To report a security problem privately, see [SECURITY](SECURITY.md).
 
 The menu icons are from [Phosphor Icons](https://phosphoricons.com) (MIT, © 2023 Phosphor Icons); their licence is in
 `px_center/icons/LICENSE-phosphor.txt`.
+
+Fedora is a trademark of Red Hat, Inc. GNOME is a trademark of the GNOME Foundation. Cloudflare is a trademark of
+Cloudflare, Inc. They are used here only to say what PX-CENTER works with; PX-CENTER is not affiliated with, endorsed or
+sponsored by any of them.
 
 <p align="center"><br><img src="data/icons/io.github.pixilsoftware.PXCenter.svg" width="56" alt=""><br><sub>Made by <b>Pixil Software</b></sub></p>

@@ -24,6 +24,11 @@
   <a href="#terms-of-use"><b>Terms</b></a>
 </p>
 
+<p align="center">
+  <a href="docs/media/px-center-demo.mp4"><img src="docs/media/px-center-demo.gif" alt="PX-CENTER in 50 seconds" width="100%"></a><br>
+  <sub>PX-CENTER in 50 seconds. <a href="docs/media/px-center-demo.mp4">Watch the full-quality video</a>.</sub>
+</p>
+
 ---
 
 ## Install
@@ -170,7 +175,7 @@ sudo dnf install rpm-build make desktop-file-utils libappstream-glib python3-dev
 ```
 
 ```bash
-mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=px-center-0.6.3/ -o ~/rpmbuild/SOURCES/px-center-0.6.3.tar.gz HEAD && rpmbuild -ba packaging/px-center.spec
+V=$(sed -n 's/^Version:[[:space:]]*//p' packaging/px-center.spec) && mkdir -p ~/rpmbuild/SOURCES && git archive --prefix=px-center-$V/ -o ~/rpmbuild/SOURCES/px-center-$V.tar.gz HEAD && rpmbuild -ba packaging/px-center.spec
 ```
 
 Run the tests with:
